@@ -184,3 +184,14 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 .p3-btns{display:flex;flex-wrap:wrap;gap:6px}.road .p3-btns button{min-height:36px;padding:4px 12px;font-size:14px}
 .road .p3-btns button[aria-pressed="true"]{border-color:var(--yel);color:var(--yel)}
 @media print{.viewsw,.p3{display:none!important}#plan{display:block!important}}
+/* Phones: scroll strips down both sides of the 2D plan, and swipes on empty plan space scroll the page;
+   only a touch that starts on an item drags it */
+.plan-wrap{position:relative}.plan-wrap[hidden]{display:none}
+@media(max-width:600px){
+ .plan-wrap{padding-inline:30px;margin-inline:-8px}
+ .plan-wrap::before,.plan-wrap::after{content:"";position:absolute;top:0;bottom:0;width:22px;border-radius:8px;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.07) 0 2px,transparent 2px 10px),#2a3035;box-shadow:inset 0 0 0 1px #3b4247}
+ .plan-wrap::before{left:0}.plan-wrap::after{right:0}
+ #plan{touch-action:pan-y}
+}
+@media print{.plan-wrap{padding:0;margin:0}.plan-wrap::before,.plan-wrap::after{display:none}}

@@ -284,8 +284,11 @@ const vbox=(g,vert)=>vert?[-g.y1,g.x0,g.y1-g.y0,g.x1-g.x0]:[g.x0,g.y0,g.x1-g.x0,
 function renderPlan(c){const w=svg.clientWidth||svg.parentNode.clientWidth;V=w<600;svg.setAttribute('viewBox',vbox(c.g,V).join(' '));svg.innerHTML=planInner(c,V)}
 function pt(e){const w=$('#world'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(w.getScreenCTM().inverse())}
 let drag=null;
+// phones: the plan itself scrolls the page (touch-action: pan-y), so a touch that starts on an item must claim the gesture
+svg.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.it'))e.preventDefault()},{passive:false});
+svg.addEventListener('click',e=>{if(!e.target.closest('.it')&&sel!==null){sel=null;render()}});
 svg.addEventListener('pointerdown',e=>{
- const el=e.target.closest('.it');if(!el){if(sel!==null){sel=null;render()}return}
+ const el=e.target.closest('.it');if(!el)return;
  const it=S.items.find(i=>i.id==el.dataset.id),g=geo(),p=pt(e);sel=it.id;
  svg.querySelectorAll('.it rect').forEach(r=>r.setAttribute('stroke-width','.08'));
  drag={it,el,g,dx:p.x-absX(it,g),dy:p.y-it.y};el.parentNode.appendChild(el);
@@ -302,7 +305,7 @@ const p3=window.TowPlan3D?TowPlan3D($('#plan3d'),{
  select:id=>{sel=id;renderSel();p3.update()},moved:()=>{const c=compute();renderTicket(c);if(sel!=null)renderSel()},dropped:()=>{save();render()}}):null;
 async function setView(three){
  if(three&&!p3)three=false;$('#v2d').setAttribute('aria-pressed',!three);$('#v3d').setAttribute('aria-pressed',three);
- svg.hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
+ svg.hidden=three;$('#planWrap').hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
  if(three){if(!await p3.show()){p3on=false;svg.hidden=false;$('#v2d').setAttribute('aria-pressed',true);$('#v3d').setAttribute('aria-pressed',false);$('#showDimsWrap').hidden=false;$('#plan3d').hidden=false;$('#plan3d .p3-bar').hidden=true;return}$('#plan3d .p3-bar').hidden=false}
  else{p3&&p3.hide();render()}
  try{localStorage.setItem(VIEW_KEY,three?'3d':'2d')}catch(e){}}

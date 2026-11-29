@@ -196,6 +196,17 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 .p3-btns{display:flex;flex-wrap:wrap;gap:6px}.road .p3-btns button{min-height:36px;padding:4px 12px;font-size:14px}
 .road .p3-btns button[aria-pressed="true"]{border-color:var(--yel);color:var(--yel)}
 @media print{.viewsw,.p3{display:none!important}#plan{display:block!important}}
+/* Phones: scroll strips down both sides of the 2D plan, and swipes on empty plan space scroll the page;
+   only a touch that starts on an item drags it */
+.plan-wrap{position:relative}.plan-wrap[hidden]{display:none}
+@media(max-width:600px){
+ .plan-wrap{padding-inline:30px;margin-inline:-8px}
+ .plan-wrap::before,.plan-wrap::after{content:"";position:absolute;top:0;bottom:0;width:22px;border-radius:8px;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.07) 0 2px,transparent 2px 10px),#2a3035;box-shadow:inset 0 0 0 1px #3b4247}
+ .plan-wrap::before{left:0}.plan-wrap::after{right:0}
+ #plan{touch-action:pan-y}
+}
+@media print{.plan-wrap{padding:0;margin:0}.plan-wrap::before,.plan-wrap::after{display:none}}
 </style>
 </head>
 <body>
@@ -258,7 +269,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="rig">
 <div>
 <div class="viewsw" role="group" aria-label="Plan view"><button type="button" id="v2d" aria-pressed="true">2D plan</button><button type="button" id="v3d" aria-pressed="false">3D view</button></div>
-<svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg>
+<div class="plan-wrap" id="planWrap"><svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg></div>
 <div id="plan3d" class="p3" hidden><div class="p3-stage"><p class="p3-msg" role="status" hidden></p></div>
 <div class="p3-bar"><div class="p3-btns" role="group" aria-label="Camera"><button type="button" data-p3="iso" aria-pressed="true">3/4</button><button type="button" data-p3="top" aria-pressed="false">Top</button><button type="button" data-p3="side" aria-pressed="false">Side</button><button type="button" data-p3="rear" aria-pressed="false">Rear</button><button type="button" data-p3z="in" aria-label="Zoom in">+</button><button type="button" data-p3z="out" aria-label="Zoom out">−</button></div>
 <p class="hint">Drag an item to move it between the trailer, bed and staging area. Drag empty space to turn the view, right-drag or Shift-drag (two fingers on a phone) to pan, scroll or pinch to zoom. Set an item's height in its details below.</p></div></div>
@@ -2274,8 +2285,11 @@ const vbox=(g,vert)=>vert?[-g.y1,g.x0,g.y1-g.y0,g.x1-g.x0]:[g.x0,g.y0,g.x1-g.x0,
 function renderPlan(c){const w=svg.clientWidth||svg.parentNode.clientWidth;V=w<600;svg.setAttribute('viewBox',vbox(c.g,V).join(' '));svg.innerHTML=planInner(c,V)}
 function pt(e){const w=$('#world'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(w.getScreenCTM().inverse())}
 let drag=null;
+// phones: the plan itself scrolls the page (touch-action: pan-y), so a touch that starts on an item must claim the gesture
+svg.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.it'))e.preventDefault()},{passive:false});
+svg.addEventListener('click',e=>{if(!e.target.closest('.it')&&sel!==null){sel=null;render()}});
 svg.addEventListener('pointerdown',e=>{
- const el=e.target.closest('.it');if(!el){if(sel!==null){sel=null;render()}return}
+ const el=e.target.closest('.it');if(!el)return;
  const it=S.items.find(i=>i.id==el.dataset.id),g=geo(),p=pt(e);sel=it.id;
  svg.querySelectorAll('.it rect').forEach(r=>r.setAttribute('stroke-width','.08'));
  drag={it,el,g,dx:p.x-absX(it,g),dy:p.y-it.y};el.parentNode.appendChild(el);
@@ -2292,7 +2306,7 @@ const p3=window.TowPlan3D?TowPlan3D($('#plan3d'),{
  select:id=>{sel=id;renderSel();p3.update()},moved:()=>{const c=compute();renderTicket(c);if(sel!=null)renderSel()},dropped:()=>{save();render()}}):null;
 async function setView(three){
  if(three&&!p3)three=false;$('#v2d').setAttribute('aria-pressed',!three);$('#v3d').setAttribute('aria-pressed',three);
- svg.hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
+ svg.hidden=three;$('#planWrap').hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
  if(three){if(!await p3.show()){p3on=false;svg.hidden=false;$('#v2d').setAttribute('aria-pressed',true);$('#v3d').setAttribute('aria-pressed',false);$('#showDimsWrap').hidden=false;$('#plan3d').hidden=false;$('#plan3d .p3-bar').hidden=true;return}$('#plan3d .p3-bar').hidden=false}
  else{p3&&p3.hide();render()}
  try{localStorage.setItem(VIEW_KEY,three?'3d':'2d')}catch(e){}}
