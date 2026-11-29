@@ -326,6 +326,7 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 <label class="chk"><input type="checkbox" id="pLaws">Include state laws for the planned route</label>
 <label class="chk"><input type="checkbox" id="pRig">Include the rigging plan and rigging checklist</label>
 <label class="chk"><input type="checkbox" id="pPlan">Include the load plan drawing</label>
+<p class="hint">The checklists print last, on their own sheet: the gear checklist on the front and the rigging checklist on the back. The sheet always starts on an odd page (a blank page is added if needed), so with two-sided printing it comes out as one loose sheet you can hand to whoever is rigging.</p>
 </div>
 <div class="btns"><button class="pri" id="pdfGo">Create PDF</button><button id="copyRep">Copy report as text</button></div>
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
@@ -2127,15 +2128,32 @@ async function buildPdf(){
   ['trailer','bed'].forEach(z=>{const P=R.filter(x=>x.kind==='pile'&&x.it.zone===z);if(!P.length)return;const T2=tarpFor(z,P);if(!T2)return;
    para(`Tarp (${z}): ${T2.pick[0]} x ${T2.pick[1]} ft ${T2.fine?'solid poly/vinyl or fine mesh':'heavy-duty mesh'}; pile ${fi(T2.dep)} deep vs ~${fi(T2.sh)} sides${T2.heaped?' (heaped: cover required)':''}${T2.flat?' - NO SIDES: bulk cannot be contained on a flat deck':''}. Bungees every 18-24 in, front edge tucked.`,9.5)});
   const tot=rigTotals(R);if(Object.keys(tot).length)para('Bring: '+Object.entries(tot).map(([k,n])=>`${n} x ${STR[k][0]}`).join(', ')+', edge protectors, spare straps.',9.5,true)}
-  head('Rigging checklist');let n=0,d=0;
-  RCHECK.forEach(([h,list],gi)=>{need(30);font(10.5,true);doc.text(A(h),M,y);y+=14;list.forEach((x,i)=>{n++;const on=!!S.rck[rkKey(gi,i)];if(on)d++;const ln=doc.splitTextToSize(A(x),CW-18);need(ln.length*12+4);doc.setDrawColor(90);doc.setLineWidth(.8);doc.rect(M,y-8.5,9,9);if(on){doc.setDrawColor(14,122,79);doc.setLineWidth(1.6);doc.line(M+1.8,y-4,M+4,y-1.5);doc.line(M+4,y-1.5,M+8,y-7.5)}font(9.5,false,on?[93,101,107]:undefined);doc.text(ln,M+16,y);y+=ln.length*12+3});y+=4});
-  para(`${d} of ${n} rigging checks ticked at time of report.`,9.5,true)}
+}
  if(S.pdf.laws){head('State laws on the route');
   if(lastStates){const G=c.G;table(['State','Brakes required at','Your trailer','Towing speed / notes'],lastStates.states.map(s=>{const[bs,bm]=brakeStat(s,c);return[NAMES[s],lawTxt(s),[bm,scol[bs]],[SPD[s]||'Posted limit',NOTE[s]||''].filter(Boolean).join('. ')]}),[90,140,120,CW-350]);UNIV.forEach(u=>para('- '+u,9))}
   else para('No route planned. Plan a route in the planner to include state-by-state rules.',10)}
- if(S.pdf.check){head('Pre-trip gear checklist');let n=0,d=0;
-  CHECK.forEach(([h,list],gi)=>{need(30);font(10.5,true);doc.text(A(h),M,y);y+=14;list.forEach((x,i)=>{n++;const on=!!S.check[ckKey(gi,i)];if(on)d++;need(15);doc.setDrawColor(90);doc.setLineWidth(.8);doc.rect(M,y-8.5,9,9);if(on){doc.setDrawColor(14,122,79);doc.setLineWidth(1.6);doc.line(M+1.8,y-4,M+4,y-1.5);doc.line(M+4,y-1.5,M+8,y-7.5)}font(9.5,false);doc.text(A(x),M+16,y);y+=14});y+=4});
-  para(`${d} of ${n} items checked at time of report.`,9.5,true);need(50);y+=26;doc.setDrawColor(120);doc.setLineWidth(.6);doc.line(M,y,M+230,y);doc.line(M+280,y,M+CW,y);font(8.5,false,[93,101,107]);doc.text('Inspected by (signature)',M,y+11);doc.text('Date and time',M+280,y+11);y+=24}
+ // checklist sheet: each checklist gets a full page; the sheet always starts on an odd page so in
+ // two-sided printing the pre-trip checklist is the front and the rigging checklist the back of one
+ // loose sheet, no matter how long the pages before it run.
+ const lists=[];if(S.pdf.check)lists.push(['Pre-trip gear checklist',CHECK,S.check,ckKey,'items checked']);if(S.pdf.rig)lists.push(['Rigging checklist',RCHECK,S.rck,rkKey,'rigging checks ticked']);
+ if(lists.length){
+  doc.addPage();if(doc.getNumberOfPages()%2===0){font(10,false,[150,156,161]);doc.text('This page intentionally left blank so the checklists print on their own sheet.',PW/2,PH/2,{align:'center'});doc.addPage()}
+  const TOP=M+40,BOT=PH-118;// room under the list for the tally and signature lines
+  const clLayout=(list,sz,draw,ticks,key)=>{let yy=TOP,n=0,d=0;const lh=sz*1.25;
+   list.forEach(([h,items],gi)=>{yy+=sz*0.5;if(draw){font(sz+1.5,true);doc.text(A(h),M,yy)}yy+=sz*1.6;
+    items.forEach((x,i)=>{n++;const on=!!ticks[key(gi,i)];if(on)d++;font(sz,false);const ln=doc.splitTextToSize(A(x),CW-20);
+     if(draw){const bx=sz*0.95;doc.setDrawColor(90);doc.setLineWidth(.8);doc.rect(M,yy-bx+1,bx,bx);
+      if(on){doc.setDrawColor(14,122,79);doc.setLineWidth(1.6);doc.line(M+bx*.2,yy-bx*.45+1,M+bx*.45,yy-bx*.15+1);doc.line(M+bx*.45,yy-bx*.15+1,M+bx*.9,yy-bx*.8+1)}
+      font(sz,false,on?[93,101,107]:undefined);doc.text(ln,M+18,yy,{lineHeightFactor:1.25})}
+     yy+=ln.length*lh+sz*0.5});yy+=sz*0.3});return{h:yy,n,d}};
+  lists.forEach(([title,list,ticks,key,tally],li)=>{if(li)doc.addPage();
+   let sz=9.5;while(sz>7&&clLayout(list,sz,false,ticks,key).h>BOT)sz-=0.25;
+   font(8.5,false,[93,101,107]);{const hl=doc.splitTextToSize(A(`Report ${st.id} · ${t.name||'Custom truck'} with ${r.name||'custom trailer'}`),CW-110);doc.text(hl[0]+(hl.length>1?'...':''),M,M-8)}
+   doc.text(lists.length>1?(li?'Checklist sheet: back':'Checklist sheet: front'):'Checklist sheet',PW-M,M-8,{align:'right'});
+   font(16,true);doc.text(A(title),M,M+14);doc.setDrawColor(255,200,30);doc.setLineWidth(2);doc.line(M,M+21,M+CW,M+21);
+   const res=clLayout(list,sz,true,ticks,key);y=Math.max(res.h+6,BOT+6);
+   font(9.5,true);doc.text(`${res.d} of ${res.n} ${tally} at time of report.`,M,y);y+=40;
+   doc.setDrawColor(120);doc.setLineWidth(.6);doc.line(M,y,M+230,y);doc.line(M+280,y,M+CW,y);font(8.5,false,[93,101,107]);doc.text('Inspected by (signature)',M,y+11);doc.text('Date and time',M+280,y+11)})}
  // footer on every page
  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);font(7.5,false,[120,126,131]);doc.text(A(`${st.id} · Calculated estimates from entered and published ratings; confirm with door-jamb labels, trailer VIN plate and a scale. State rules summarized from published compilations; verify with each state.`),M,PH-26,{maxWidth:CW-60});doc.text(`Page ${i} of ${pages}`,PW-M,PH-26,{align:'right'})}
  return{blob:doc.output('blob'),name:`${st.id}_${st.day}.pdf`}
