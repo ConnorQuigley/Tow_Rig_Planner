@@ -417,33 +417,51 @@ ${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'D
     }
 
     // ---------- catalog ----------
+    let lastStale = '';
     function renderList() {
       urls.forEach((u) => u && URL.revokeObjectURL(u)); urls = [];
       try { list = store().listTickets(); } catch (e) { console.error(e); list = []; }
       for (const id of [...cmp]) if (!list.some((t) => t.id === id)) cmp.delete(id);
+      lastStale = list.map((t) => (t.plan && stale(t) ? 1 : 0)).join('');
       const box = $('#tkList');
       box.innerHTML = list.length ? `<p class="hint" style="margin:0 0 8px">Tick tickets to compare. One ticket is checked against the plan; two or more are lined up side by side.</p><ul class="tk-list">${list.map((t) => {
         let thumb = ''; if (t.has_image) { const b = store().ticketImage(t.id); if (b) { const u = URL.createObjectURL(b); urls.push(u); thumb = `<img src="${u}" alt="" loading="lazy">`; } }
         return `<li class="${cmp.has(t.id) ? 'on' : ''}"><label class="tk-pick"><input type="checkbox" data-cmp="${t.id}" ${cmp.has(t.id) ? 'checked' : ''} aria-label="Compare the ticket from ${esc(title(t))}"></label><div class="tk-th">${thumb || '<span>No photo</span>'}</div>
-<div class="tk-info"><b>${esc(title(t))}</b>${t.full_ticket_no ? ' <small class="tk-calc">reweigh</small>' : ''}<br><span>${esc([KIND[t.kind], t.location, t.ticket_no ? 'Ticket ' + t.ticket_no : ''].filter(Boolean).join(' · '))}</span><br>
+<div class="tk-info"><b>${esc(title(t))}</b>${t.full_ticket_no ? ' <small class="tk-calc">reweigh</small>' : ''}${t.plan && stale(t) ? ' <small class="tk-calc" title="The load plan has changed since this ticket was saved">plan changed</small>' : ''}<br><span>${esc([KIND[t.kind], t.location, t.ticket_no ? 'Ticket ' + t.ticket_no : ''].filter(Boolean).join(' · '))}</span><br>
 <span>Steer ${lb(t.steer_lb)} · Drive ${lb(t.drive_lb)}${t.kind !== 'truck' ? ' · Trailer ' + lb(t.trailer_lb) : ''} · <b>Gross ${lb(t.gross_lb)}</b></span></div>
 <div class="tk-act"><button type="button" data-edit="${t.id}">Open</button></div></li>`;
       }).join('')}</ul>` : '<p class="hint" style="margin:0">No tickets yet. Weigh the rig, then photograph the ticket.</p>';
       renderCmp();
     }
     root.addEventListener('change', (e) => { const c = e.target.closest('[data-cmp]'); if (!c) return; const id = +c.dataset.cmp; if (c.checked) cmp.add(id); else cmp.delete(id); c.closest('li').classList.toggle('on', c.checked); renderCmp(); });
-    root.addEventListener('click', (e) => { const b = e.target.closest('[data-edit]'); if (b) edit(+b.dataset.edit); });
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-edit]'); if (b) edit(+b.dataset.edit);
+      const r = e.target.closest('[data-replan]'); if (r) replan(+r.dataset.replan);
+      if (e.target.closest('[data-newtk]')) { $('#tkCap').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#tkCamBtn').focus({ preventScroll: true }); }
+    });
 
     // ---------- compare ----------
     const pct = (a, b) => (b > 0 ? Math.round(a / b * 100) + '%' : '–');
     const diff = (a, b) => (a == null || b == null || !isFinite(a) || !isFinite(b) ? '–' : (a - b > 0 ? '+' : a - b < 0 ? '−' : '') + fmt(Math.abs(Math.round(a - b))) + ' lb');
     const st = (v, cap) => (!(cap > 0) || v == null ? '' : v > cap ? 'bad' : v > cap * .92 ? 'warn' : 'ok');
+    // a ticket compares against the plan as it was when the ticket was saved; when the plan's figures or ratings change
+    // afterwards (cargo moved, truck or trailer edited), the comparison is flagged and can be switched to the current plan
+    const sig = (p) => (p ? JSON.stringify([p.truck, p.trailer, p.F, p.R, p.Ta, p.GCW, p.TW, p.ratings]) : '');
+    const stale = (t) => sig(t.plan) !== sig(api.snapshot(t.kind));
+    function replan(id) {
+      const t = list.find((x) => x.id === id); if (!t) return;
+      const s = api.snapshot(t.kind);
+      try { store().saveTicket({ ...t, plan: s, truck_name: s.truck, trailer_name: s.trailer }); } catch (e) { console.error(e); api.flash('Could not update the ticket'); return; }
+      renderList(); api.flash('Comparing with the current plan');
+    }
+    const staleNote = (ts) => ts.length ? `<div class="tk-stale" role="status"><b>The load plan has changed since ${ts.length > 1 ? 'these tickets were' : 'this ticket was'} saved.</b> The planned figures below are from the plan at the time of weighing. If you changed the load itself, weigh again and add the new ticket; if you only updated the plan to match what you hauled, refresh the comparison.
+<div class="btns">${ts.map((t) => `<button type="button" class="pri" data-replan="${t.id}">Compare ${ts.length > 1 ? esc(title(t)) + ' ' : ''}with the current plan</button>`).join('')}<button type="button" data-newtk>Add a new ticket</button></div></div>` : '';
     function renderCmp() {
       const box = $('#tkCmp'), sel = list.filter((t) => cmp.has(t.id)).reverse(); // oldest first
       if (!sel.length) { box.innerHTML = ''; return; }
       const n = (v) => (v === '' || v == null ? null : +v);
       if (sel.length === 1) {
-        const t = sel[0], p = t.plan || api.snapshot(t.kind), R = p.ratings || {}, combo = t.kind !== 'truck';
+        const t = sel[0], p = t.plan || api.snapshot(t.kind), R = p.ratings || {}, combo = t.kind !== 'truck', old = stale(t);
         const truckW = n(t.steer_lb) != null && n(t.drive_lb) != null ? n(t.steer_lb) + n(t.drive_lb) : null;
         const rows = [
           ['Front axle (steer)', n(t.steer_lb), p.F, R.fawr, 'FAWR'],
@@ -452,6 +470,7 @@ ${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'D
         ].concat(combo ? [['Trailer axles', n(t.trailer_lb), p.Ta, R.trAx, 'axle ratings'], ['Gross (whole rig)', n(t.gross_lb), p.GCW, R.gcwr, 'GCWR']] : [['Gross', n(t.gross_lb), p.F + p.R, R.gvwr, 'GVWR']]);
         const bad = rows.filter(([, v, , cap]) => st(v, cap) === 'bad');
         box.innerHTML = `<h3>${esc(title(t))}: ticket against the plan</h3><p class="hint" style="margin:0 0 8px">Planned figures are the planner's prediction for ${esc(p.truck || 'the truck')}${combo && p.trailer ? ' towing ' + esc(p.trailer) : ''}, saved with the ticket.</p>
+${old ? staleNote([t]) : ''}
 <div class="scroll"><table class="stack tk-tab"><thead><tr><th>Measure</th><th>Scale</th><th>Planned</th><th>Scale − plan</th><th>Rating</th><th>Use</th></tr></thead><tbody>${rows.map(([lab, v, pl, cap, cn]) => `<tr class="${st(v, cap)}"><td>${lab}</td><td class="n"><b>${lb(v)}</b></td><td class="n">${lb(Math.round(pl))}</td><td class="n">${diff(v, pl)}</td><td class="n">${cap > 0 ? fmt(cap) + ' lb ' + cn : '–'}</td><td class="n">${v != null ? pct(v, cap) : '–'}</td></tr>`).join('')}</tbody></table></div>
 ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p.TW))} lb of tongue weight. A single hooked-up ticket can't show tongue weight: unhook the trailer, reweigh the truck alone, then compare the two tickets.</p>` : ''}
 <ul class="checks">${bad.length ? bad.map(([lab, v, , cap, cn]) => `<li class="bad"><span>${lab} is ${fmt(v - cap)} lb over the ${cn}.</span></li>`).join('') : rows.some(([, v, , cap]) => cap > 0 && v != null) ? '<li class="ok"><span>Every weighed figure is within its rating.</span></li>' : ''}</ul>`;
@@ -460,7 +479,7 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
       // two or more tickets side by side
       const F = [['Steer (front axle)', 'steer_lb'], ['Drive (rear axle)', 'drive_lb'], ['Trailer axles', 'trailer_lb'], ['Gross', 'gross_lb']];
       const two = sel.length === 2;
-      let html = `<h3>${sel.length} tickets side by side</h3><div class="scroll"><table class="stack tk-tab"><thead><tr><th>Measure</th>${sel.map((t) => `<th>${esc(title(t))}<br><small>${esc(KIND[t.kind])}</small></th>`).join('')}${two ? '<th>Change (2nd − 1st)</th>' : ''}</tr></thead><tbody>${F.map(([lab, k]) => `<tr><td>${lab}</td>${sel.map((t) => `<td class="n">${lb(t[k])}</td>`).join('')}${two ? `<td class="n">${diff(n(sel[1][k]), n(sel[0][k]))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+      let html = `<h3>${sel.length} tickets side by side</h3>${staleNote(sel.filter((t) => t.plan && stale(t)))}<div class="scroll"><table class="stack tk-tab"><thead><tr><th>Measure</th>${sel.map((t) => `<th>${esc(title(t))}<br><small>${esc(KIND[t.kind])}</small></th>`).join('')}${two ? '<th>Change (2nd − 1st)</th>' : ''}</tr></thead><tbody>${F.map(([lab, k]) => `<tr><td>${lab}</td>${sel.map((t) => `<td class="n">${lb(t[k])}</td>`).join('')}${two ? `<td class="n">${diff(n(sel[1][k]), n(sel[0][k]))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
       // hooked up vs truck alone: the real tongue and trailer weights
       const hook = sel.find((t) => t.kind === 'combo' && +t.trailer_lb > 0), alone = sel.find((t) => t.kind === 'truck' || (t !== hook && !(+t.trailer_lb > 0)));
       if (two && hook && alone && hook !== alone) {
@@ -475,15 +494,66 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
     }
 
     // ---------- wiring ----------
+    // ---------- camera: a live view in the page (asks the browser for camera permission); the phone's own camera
+    // picker (file input with capture) is the fallback where the live camera isn't available or is blocked
+    let cam = null;
+    const camMsg = (html) => { const m = $('#tkCamMsg'); m.innerHTML = html || ''; m.hidden = !html; };
+    function closeCam() { if (!cam) return; cam.stream && cam.stream.getTracks().forEach((t) => t.stop()); cam.el.remove(); document.removeEventListener('keydown', cam.key); document.body.style.overflow = cam.ov; cam = null; $('#tkCamBtn').focus({ preventScroll: true }); }
+    async function startStream(facing) {
+      const tries = [{ video: { facingMode: { ideal: facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false }, { video: { facingMode: facing }, audio: false }, { video: true, audio: false }];
+      let err; for (const c of tries) { try { return await navigator.mediaDevices.getUserMedia(c); } catch (e) { err = e; if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) break; } }
+      throw err;
+    }
+    async function openCam() {
+      camMsg('');
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) { $('#tkCam').click(); return; }
+      const el = document.createElement('div');
+      el.className = 'tk-camwrap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Photograph the scale ticket');
+      el.innerHTML = `<video playsinline muted autoplay></video><div class="tk-frame" aria-hidden="true"></div><p class="tk-camtip">Starting the camera…</p>
+<div class="tk-cambar"><button type="button" data-cam="cancel">Cancel</button><button type="button" class="pri tk-shutter" data-cam="shot" disabled aria-label="Take the photo"></button><button type="button" data-cam="flip">Switch camera</button></div>`;
+      document.body.appendChild(el);
+      cam = { el, facing: 'environment', ov: document.body.style.overflow, key: (e) => { if (e.key === 'Escape') closeCam(); } };
+      document.body.style.overflow = 'hidden'; document.addEventListener('keydown', cam.key);
+      const video = el.querySelector('video'), tip = el.querySelector('.tk-camtip'), shot = el.querySelector('[data-cam="shot"]');
+      const start = async () => {
+        try {
+          if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
+          cam.stream = await startStream(cam.facing); if (!cam) return;
+          video.srcObject = cam.stream; await video.play().catch(() => {});
+          shot.disabled = false; tip.textContent = 'Fit the ticket in the frame, flat and in good light, then tap the button.'; shot.focus();
+        } catch (e) {
+          const blocked = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+          closeCam();
+          camMsg(blocked
+            ? `<b>Camera access is blocked for this site.</b> To allow it, open your browser's site settings (on iPhone: the <b>aA</b> or shield icon in the address bar, or Settings › your browser › Camera) and allow the camera, then tap Take a photo again.<div class="btns"><label class="btn pri" for="tkCam">Use the phone's camera app instead</label><button type="button" data-cam="retry">Try again</button></div>`
+            : `<b>The camera couldn't start${e && e.name === 'NotFoundError' ? ' (no camera found)' : ''}.</b> You can use the phone's camera app or pick a photo instead.<div class="btns"><label class="btn pri" for="tkCam">Use the phone's camera app</label><button type="button" data-cam="retry">Try again</button></div>`);
+        }
+      };
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cam]'); if (!b) return;
+        if (b.dataset.cam === 'cancel') closeCam();
+        else if (b.dataset.cam === 'flip') { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; shot.disabled = true; start(); }
+        else if (b.dataset.cam === 'shot' && video.videoWidth) {
+          const cv = document.createElement('canvas'); cv.width = video.videoWidth; cv.height = video.videoHeight;
+          cv.getContext('2d').drawImage(video, 0, 0);
+          closeCam();
+          cv.toBlob((blob) => blob && fromFile(new File([blob], 'ticket.jpg', { type: 'image/jpeg' })), 'image/jpeg', .92);
+        }
+      });
+      start();
+    }
+    $('#tkCamBtn').onclick = openCam;
+    $('#tkCamMsg').addEventListener('click', (e) => { if (e.target.closest('[data-cam="retry"]')) openCam(); });
     const pick = (inp) => inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; fromFile(f); });
     pick($('#tkCam')); pick($('#tkFile'));
+    $('#tkCam').addEventListener('change', () => camMsg(''));
     $('#tkManual').onclick = () => { draft = { t: { kind: api.snapshot('combo').trailer ? 'combo' : 'truck' }, found: {}, bytes: undefined, preview: null, reading: null, status: '' }; editor(); };
     const zone = $('#tkCap');
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drop'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
     zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drop'); const f = [...(e.dataTransfer.files || [])].find((x) => /^image\//.test(x.type)); if (f) fromFile(f); });
     renderList();
-    return { refresh: renderList, parse: parseTicket, list: () => list };
+    return { refresh: renderList, planChanged: () => { const k = list.map((t) => (t.plan && stale(t) ? 1 : 0)).join(''); if (k !== lastStale) renderList(); else if (cmp.size) renderCmp(); }, parse: parseTicket, list: () => list };
   };
   window.TowTickets.parse = parseTicket;
   window.TowTickets.reconcile = reconcile;

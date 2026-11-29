@@ -222,3 +222,16 @@ button.danger{color:var(--red)}
 @media(max-width:480px){.tk-list li{grid-template-columns:auto 52px minmax(0,1fr)}.tk-th{width:52px;height:52px}.tk-act{grid-column:2/-1}}
 .tk-cmp:not(:empty){margin-top:18px;padding:16px;border-radius:12px;background:var(--card)}
 .tk-cmp h3{margin-top:4px}.tk-tab tr.bad td{color:var(--red)}.tk-tab tr.warn td{color:var(--amb)}
+/* scale tickets: live camera and stale-plan notice */
+.tk-camwrap{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column}
+.tk-camwrap video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.tk-frame{position:absolute;left:6%;right:6%;top:10%;bottom:calc(22% + env(safe-area-inset-bottom));border:3px solid rgba(255,200,30,.9);border-radius:12px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}
+.tk-camtip{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;margin:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000}
+.tk-cambar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:#000}
+.tk-cambar button{background:#2e3439;color:#fff;border-color:#41484d;min-width:96px}
+.tk-cambar .tk-shutter{width:72px;height:72px;min-width:72px;border-radius:50%;padding:0;background:#fff;border:5px solid var(--yel);box-shadow:0 0 0 3px #000 inset}
+.tk-cambar .tk-shutter:disabled{opacity:.4}
+.tk-cammsg{margin:8px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--amb);background:color-mix(in srgb,var(--amb) 10%,var(--bg));font-size:14px}
+.tk-stale{margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--amb);background:color-mix(in srgb,var(--amb) 10%,var(--bg));font-size:14px}
+.tk-stale b{display:block;margin-bottom:2px}
+@media print{.tk-camwrap{display:none}}

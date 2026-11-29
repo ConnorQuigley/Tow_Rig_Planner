@@ -62,7 +62,7 @@ fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};else fillT
 if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')S.find.cat='suvs';
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
 const save=()=>{try{TowDB.user.savePlan(S)}catch(e){console.error(e)}};
-let sel=null,V=false,lastStates=null,p3on=false;
+let sel=null,V=false,lastStates=null,p3on=false,tickets=null;
 
 // ---------- geometry & physics ----------
 function geo(t=S.truck,r=S.trailer){
@@ -875,7 +875,7 @@ $('#bAddT').onclick=()=>addBulk('trailer');$('#bAddB').onclick=()=>addBulk('bed'
 $('#bMaxT').onclick=()=>{S.bulk.yd=Math.max(.25,maxYards('trailer'));$('#bYd').value=S.bulk.yd;save();renderBulk()};$('#bMaxB').onclick=()=>{S.bulk.yd=Math.max(.25,maxYards('bed'));$('#bYd').value=S.bulk.yd;save();renderBulk()};
 $('#showDims').onchange=e=>{S.showDims=e.target.checked;save();render()};
 const safe=(f,...a)=>{try{f(...a)}catch(e){console.error(f.name,e)}};
-function render(full=true){const c=compute();safe(renderPlan,c);if(p3on)safe(()=>p3.update());safe(renderTicket,c);safe(renderLoadSheet);safe(renderBulk);if(full||!document.activeElement?.closest('#sel'))safe(renderSel);if($('#rOut').innerHTML)safe(renderRoute);safe(renderRent);
+function render(full=true){const c=compute();safe(renderPlan,c);if(tickets)safe(()=>tickets.planChanged());if(p3on)safe(()=>p3.update());safe(renderTicket,c);safe(renderLoadSheet);safe(renderBulk);if(full||!document.activeElement?.closest('#sel'))safe(renderSel);if($('#rOut').innerHTML)safe(renderRoute);safe(renderRent);
  const ids=new Set(S.items.map(i=>String(i.id)));for(const k in S.rig.k)if(!ids.has(String(k)))delete S.rig.k[k];
  safe(renderRig);safe(renderRigCheck);safe(findTrucks);safe(findTrailers)}
 function init(){truckOpts('');trailerOpts();$('#qPeople').value=S.cab.n;
@@ -910,7 +910,7 @@ $('#myTr').addEventListener('change',async e=>{if(e.target.id!=='myImp')return;c
 // ---------- tool-wide refresh / reset ----------
 let fmT=0;const flash=t=>{const m=$('#fMsg');m.textContent=t;clearTimeout(fmT);fmT=setTimeout(()=>m.textContent='',2200)};
 // scale tickets (js/tickets.js): the plan's predicted axle loads and ratings are saved with each ticket for comparison
-let tickets=null;try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
+try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
  const c=alone?compute({trailer:NONE,items:S.items.filter(i=>i.zone!=='trailer')}):compute();
  return{truck:t.name||'Custom truck',trailer:alone?null:(r.name||'Custom trailer'),F:Math.round(c.F),R:Math.round(c.R),Ta:Math.round(c.Ta),GCW:Math.round(c.GCW),TW:Math.round(c.TW),range:range(r).slice(0,2),wdh:!alone&&r.type==='bp'&&!!S.wdh.on,
   ratings:{fawr:t.fawr,rawr:t.rawr,gvwr:t.gvwr,gcwr:t.gcwr,tw:t.tw,trAx:alone?0:r.axles*r.axcap,trGvwr:alone?0:r.gvwr}}}})}catch(e){console.error('tickets',e)}

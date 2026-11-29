@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=dd4848a959">
+<link rel="stylesheet" href="css/styles.css?v=5e33bdf5ca">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -184,8 +184,9 @@
 <p class="sub">Weigh the loaded rig at a CAT Scale (or any certified scale), photograph the ticket, and the planner reads the weights off it. Tickets are kept on this device with their photos, and you can check them against the plan or against each other.</p>
 <div class="two tk-two">
 <div class="card" id="tkCap"><h3>Add a ticket</h3>
-<div class="btns tk-btns"><label class="btn pri">Take a photo<input type="file" accept="image/*" capture="environment" id="tkCam" class="sr"></label><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
-<p class="hint">Lay the ticket flat in good light and fill the frame. The text is read on this device; nothing is uploaded. Always check the figures against the paper ticket.</p>
+<div class="btns tk-btns"><button type="button" class="pri" id="tkCamBtn">Take a photo</button><input type="file" accept="image/*" capture="environment" id="tkCam" class="sr" tabindex="-1" aria-hidden="true"><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
+<p class="hint">Lay the ticket flat in good light and fill the frame. The first time, your browser asks to use the camera: allow it. The text is read on this device; nothing is uploaded. Always check the figures against the paper ticket.</p>
+<div id="tkCamMsg" class="tk-cammsg" role="alert" hidden></div>
 <div id="tkEdit"></div>
 </div>
 <div class="card"><h3>Saved tickets</h3><div id="tkList"></div></div>
@@ -256,7 +257,7 @@
 <script src="vendor/sql.js/sql-wasm.js"></script>
 <script src="js/db.js?v=40d3afca8d" data-db-version="2d33caf5dc"></script>
 <script src="js/plan3d.js?v=e35fb1b567"></script>
-<script src="js/tickets.js?v=d69a79fcab"></script>
-<script src="js/app.js?v=198f737723"></script>
+<script src="js/tickets.js?v=704c55c72e"></script>
+<script src="js/app.js?v=6bd2c7576b"></script>
 </body>
 </html>
