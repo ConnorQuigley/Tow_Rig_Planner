@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=35c694eb90">
+<link rel="stylesheet" href="css/styles.css?v=1fe0bf25b1">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -70,7 +70,11 @@
 <h2>Load plan and weigh ticket</h2>
 <div class="rig">
 <div>
+<div class="viewsw" role="group" aria-label="Plan view"><button type="button" id="v2d" aria-pressed="true">2D plan</button><button type="button" id="v3d" aria-pressed="false">3D view</button></div>
 <svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg>
+<div id="plan3d" class="p3" hidden><div class="p3-stage"><p class="p3-msg" role="status" hidden></p></div>
+<div class="p3-bar"><div class="p3-btns" role="group" aria-label="Camera"><button type="button" data-p3="iso" aria-pressed="true">3/4</button><button type="button" data-p3="top" aria-pressed="false">Top</button><button type="button" data-p3="side" aria-pressed="false">Side</button><button type="button" data-p3="rear" aria-pressed="false">Rear</button><button type="button" data-p3z="in" aria-label="Zoom in">+</button><button type="button" data-p3z="out" aria-label="Zoom out">−</button></div>
+<p class="hint">Drag an item to move it between the trailer, bed and staging area. Drag empty space to turn the view, right-drag or Shift-drag (two fingers on a phone) to pan, scroll or pinch to zoom. Set an item's height in its details below.</p></div></div>
 <div class="tools">
 <label>Add cargo<select id="addSel"></select></label>
 <button id="addT" class="pri">Add to trailer</button><button id="addB">Add to bed</button>
@@ -89,7 +93,7 @@
 <div class="btns"><button class="pri" id="bAddT">Load onto trailer</button><button id="bAddB">Load into truck bed</button><button id="bMaxT">Most the trailer can take</button><button id="bMaxB">Most the bed can take</button></div>
 <p class="hint">Weights are typical loose (uncompacted) values; wet material can weigh 20–25% more. When the yard sells by the ton or weighs your load, use that number instead.</p>
 </div>
-<label class="chk on-road"><input type="checkbox" id="showDims">Show measurements on every item (the selected item always shows them)</label>
+<label class="chk on-road" id="showDimsWrap"><input type="checkbox" id="showDims">Show measurements on every item (the selected item always shows them)</label>
 <div id="sel"></div>
 <details id="lsWrap" open><summary>Load sheet: where each item goes</summary><p class="hint">Measured from the front wall and the right-hand (passenger) side of the trailer deck or truck bed, looking forward. “Edge” is the item's nearest edge; “center” is its middle.</p><div class="scroll"><table class="stack" id="loadSheet"></table></div></details>
 </div>
@@ -231,6 +235,7 @@
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/sql.js/sql-wasm.js"></script>
 <script src="js/db.js?v=a6a727bc85" data-db-version="e74f50c4b0"></script>
-<script src="js/app.js?v=f20556d5b7"></script>
+<script src="js/plan3d.js?v=8b7a8f198b"></script>
+<script src="js/app.js?v=6bf97f8bff"></script>
 </body>
 </html>

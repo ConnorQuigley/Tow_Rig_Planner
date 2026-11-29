@@ -36,6 +36,7 @@ index.html                     Page markup
 css/styles.css                 Styles
 js/db.js                       Database layer: loads SQLite, reads the library, saves your plans
 js/app.js                      Planner logic (calculations, load plan, rigging, route, rentals, PDF)
+js/plan3d.js                   3D load plan (three.js scene, orbit camera, drag-to-place cargo)
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
 db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
@@ -46,7 +47,7 @@ tools/build-db.mjs             Builds data/towplanner.sqlite and checks foreign 
 tools/build-offline.mjs        Builds the offline file with everything inlined
 tools/stamp.mjs                Adds content-hash version tags to the asset links in index.html
 tools/serve.mjs                Local static server
-vendor/                        sql.js 1.10.3 and jsPDF 2.5.1 (with their licenses)
+vendor/                        sql.js 1.10.3, jsPDF 2.5.1 and three.js r159 (with their licenses); three.js loads only when the 3D view opens
 ```
 
 ## Database

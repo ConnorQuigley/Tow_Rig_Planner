@@ -56,7 +56,7 @@ fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};
 if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')S.find.cat='suvs';
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
 const save=()=>{try{TowDB.user.savePlan(S)}catch(e){console.error(e)}};
-let sel=null,V=false,lastStates=null;
+let sel=null,V=false,lastStates=null,p3on=false;
 
 // ---------- geometry & physics ----------
 function geo(t=S.truck,r=S.trailer){
@@ -271,6 +271,18 @@ svg.addEventListener('pointerdown',e=>{
 svg.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),{it,g}=drag;place(it,snap(p.x-drag.dx),snap(p.y-drag.dy),g);
  drag.el.setAttribute('transform',`translate(${absX(it,g)} ${it.y})`);const c=compute();$('#ov').innerHTML=overlay(c,V);$('#dm').innerHTML=dimLayer(g,V);renderTicket(c)});
 const end=()=>{if(!drag)return;drag=null;save();render()};
+// 3D view: the same plan as a three.js scene (js/plan3d.js); three.js itself loads the first time it opens
+const VIEW_KEY='towplanner-view';
+const p3=window.TowPlan3D?TowPlan3D($('#plan3d'),{
+ state:()=>({S,c:compute(),sel}),geo,place,absX,snap,itemH,range:()=>range(),fmt,encl:t=>ENCL.has(t.cat)&&!t.box,env:z=>envOf(z),sideH:()=>sideH(),
+ select:id=>{sel=id;renderSel();p3.update()},moved:()=>{const c=compute();renderTicket(c);if(sel!=null)renderSel()},dropped:()=>{save();render()}}):null;
+async function setView(three){
+ if(three&&!p3)three=false;$('#v2d').setAttribute('aria-pressed',!three);$('#v3d').setAttribute('aria-pressed',three);
+ svg.hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
+ if(three){if(!await p3.show()){p3on=false;svg.hidden=false;$('#v2d').setAttribute('aria-pressed',true);$('#v3d').setAttribute('aria-pressed',false);$('#showDimsWrap').hidden=false;$('#plan3d').hidden=false;$('#plan3d .p3-bar').hidden=true;return}$('#plan3d .p3-bar').hidden=false}
+ else{p3&&p3.hide();render()}
+ try{localStorage.setItem(VIEW_KEY,three?'3d':'2d')}catch(e){}}
+$('#v2d').onclick=()=>setView(false);$('#v3d').onclick=()=>setView(true);
 svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
 svg.addEventListener('keydown',e=>{const el=e.target.closest('.it');if(!el)return;const it=S.items.find(i=>i.id==el.dataset.id),g=geo();
  const k={ArrowRight:V?[0,-1]:[1,0],ArrowLeft:V?[0,1]:[-1,0],ArrowDown:V?[1,0]:[0,1],ArrowUp:V?[-1,0]:[0,-1]}[e.key];if(!k)return;e.preventDefault();sel=it.id;
@@ -280,13 +292,14 @@ function renderSel(){
  const it=S.items.find(i=>i.id===sel),box=$('#sel');
  if(!it){box.innerHTML='Tap or drag any item to move it. Select one to edit its weight, size or remove it. Arrow keys nudge a focused item 6 in.';return}
  const where={trailer:'In trailer',bed:'In truck bed',stage:'Staged, not counted'}[it.zone];
- box.innerHTML=`<div class="grid"><label>Name<input id="sName" value="${esc(it.name)}"></label><label>Weight (lb)<input id="sW" type="number" min="0" step="10" value="${it.w}"></label><label>Length (ft)<input id="sL" type="number" min=".5" step=".5" value="${it.L}"></label><label>Width (ft)<input id="sWd" type="number" min=".5" step=".5" value="${it.W}"></label></div>
+ box.innerHTML=`<div class="grid"><label>Name<input id="sName" value="${esc(it.name)}"></label><label>Weight (lb)<input id="sW" type="number" min="0" step="10" value="${it.w}"></label><label>Length (ft)<input id="sL" type="number" min=".5" step=".5" value="${it.L}"></label><label>Width (ft)<input id="sWd" type="number" min=".5" step=".5" value="${it.W}"></label><label>Height (ft) <small>for the 3D view</small><input id="sH" type="number" min=".25" step=".25" value="${+it.H>0?it.H:''}" placeholder="${it.pile?'':'≈ '+(Math.round(itemH(it)*4)/4)}" ${it.pile?'disabled title="Set by the pile depth"':''}></label></div>
 ${(()=>{const d=dimsOf(it,geo());if(!d)return'';const lb=d.rf.lab;return`<div class="dimrow"><div>Front edge from ${lb} front: <b>${fi(d.fE)}</b></div><div>Center from ${lb} front: <b>${fi(d.fC)}</b></div><div>Right edge from ${lb} right side: <b>${fi(d.rE)}</b></div><div>Center from ${lb} right side: <b>${fi(d.rC)}</b></div></div>
 <div class="grid" style="margin-top:8px"><label>Place front edge at (ft from front)<input id="sFE" type="number" step="0.25" value="${(Math.round(d.fE*100)/100)}"></label><label>Place right edge at (ft from right side)<input id="sRE" type="number" step="0.25" value="${(Math.round(d.rE*100)/100)}"></label></div>`})()}
 ${it.pile?`<p class="hint" style="color:#aab3b9">${it.pile.yd} cubic yd of ${esc(MATS[it.pile.m][0].toLowerCase())}, spread about ${it.pile.depth.toFixed(1)} ft deep.</p>`:''}
 <div class="btns"><span style="flex:1 1 140px">${where}</span><button id="sRot">Rotate</button><button id="sDup">Duplicate</button><button id="sStage">Unload</button><button id="sDel">Remove</button></div>`;
  const upd=(k,v)=>{it[k]=v;const g=geo();place(it,absX(it,g),it.y,g);save();render(false)};
  $('#sName').oninput=e=>upd('name',e.target.value.slice(0,40));
+ $('#sH').oninput=e=>{const v=+e.target.value;if(v>0)it.H=Math.min(20,v);else delete it.H;save();render(false)};
  if($('#sFE')){$('#sFE').onchange=e=>{const g=geo(),rf=refs(it,g);place(it,rf.F+(+e.target.value||0)+it.L/2,it.y,g);save();render()};
   $('#sRE').onchange=e=>{const g=geo(),rf=refs(it,g);place(it,absX(it,g),rf.R+(+e.target.value||0)+it.W/2,g);save();render()}}
  $('#sW').oninput=e=>upd('w',Math.max(0,+e.target.value||0));
@@ -571,6 +584,12 @@ $('#rProt').onchange=e=>{S.rent.prot=e.target.checked;save();renderRent()};
 // ---------- rigging & tie-downs (49 CFR 393 subpart I, WSTDA T-1) ----------
 const isChain=k=>k[0]==='c';
 const KINDS={animal:'Live animal',cargo:'Static cargo',veh:'Wheeled vehicle',equip:'Heavy or tracked equipment',pile:'Loose bulk pile'};
+function itemH(it){if(+it.H>0)return +it.H;if(it.pile)return Math.max(.3,+it.pile.depth||1);const n=it.name,k=rigKind(it);
+ if(k==='veh'){if(/utv|side-by-side|golf/i.test(n))return 6.2;if(/atv|dirt bike|motorcycle|snowmobile|jet ski|pwc/i.test(n))return 3.9;if(/mower/i.test(n))return 3.6;if(/suv|pickup|jeep/i.test(n))return 5.8;if(/boat/i.test(n))return 5.5;return 4.7}
+ if(k==='equip')return/excavator/i.test(n)?8.2:/loader|skid/i.test(n)?6.8:6;if(k==='animal')return/pony|goat|sheep|pig|hog|calf|alpaca|llama/i.test(n)?4:/draft|warmblood/i.test(n)?6:5.4;
+ if(/refrigerator|fridge/i.test(n))return 5.8;if(/pallet|tote|ibc/i.test(n))return 4;if(/firewood|cord/i.test(n))return 4;if(/hay|bale/i.test(n))return 3;if(/couch|sofa/i.test(n))return 2.8;if(/moving box/i.test(n))return 3.5;
+ if(/cooler|tub|bin/i.test(n))return 1.4;if(/generator|compressor/i.test(n))return 2.2;if(/toolbox/i.test(n))return 1.8;if(/water|tank/i.test(n))return 2;if(/saddle|tack/i.test(n))return 2.2;
+ return clamp(Math.sqrt(it.L*it.W)*.55,1,4)}
 function rigKind(it){const k=S.rig.k[it.id];if(k&&KINDS[k])return k;if(it.pile)return'pile';if(/horse|warmblood|pony|mule|donkey|\bcow\b|steer|cattle|calf|goat|sheep|\bpig\b|hog|alpaca|llama|livestock/i.test(it.name))return'animal';
  if(/excavator|loader|skid|backhoe|dozer|track|tractor|forklift|telehandler|roller|trencher/i.test(it.name))return'equip';
  if(/utv|atv|side-by-side|mower|\bcar\b|suv|pickup|motorcycle|dirt bike|golf|boat|jeep|sedan|snowmobile|vehicle|jet ski|pwc/i.test(it.name))return'veh';return'cargo'}
@@ -821,7 +840,7 @@ $('#bAddT').onclick=()=>addBulk('trailer');$('#bAddB').onclick=()=>addBulk('bed'
 $('#bMaxT').onclick=()=>{S.bulk.yd=Math.max(.25,maxYards('trailer'));$('#bYd').value=S.bulk.yd;save();renderBulk()};$('#bMaxB').onclick=()=>{S.bulk.yd=Math.max(.25,maxYards('bed'));$('#bYd').value=S.bulk.yd;save();renderBulk()};
 $('#showDims').onchange=e=>{S.showDims=e.target.checked;save();render()};
 const safe=(f,...a)=>{try{f(...a)}catch(e){console.error(f.name,e)}};
-function render(full=true){const c=compute();safe(renderPlan,c);safe(renderTicket,c);safe(renderLoadSheet);safe(renderBulk);if(full||!document.activeElement?.closest('#sel'))safe(renderSel);if($('#rOut').innerHTML)safe(renderRoute);safe(renderRent);
+function render(full=true){const c=compute();safe(renderPlan,c);if(p3on)safe(()=>p3.update());safe(renderTicket,c);safe(renderLoadSheet);safe(renderBulk);if(full||!document.activeElement?.closest('#sel'))safe(renderSel);if($('#rOut').innerHTML)safe(renderRoute);safe(renderRent);
  const ids=new Set(S.items.map(i=>String(i.id)));for(const k in S.rig.k)if(!ids.has(String(k)))delete S.rig.k[k];
  safe(renderRig);safe(renderRigCheck);safe(findTrucks);safe(findTrailers)}
 function init(){truckOpts('');trailerOpts();$('#qPeople').value=S.cab.n;
@@ -916,5 +935,6 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
 addEventListener('hashchange',hashOpen);hashOpen();if(location.hash){const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
 let secPrint=null;addEventListener('beforeprint',()=>{secPrint=secs.filter(o=>o.el.classList.contains('closed'));secPrint.forEach(o=>setSec(o,true,true))});
 addEventListener('afterprint',()=>{if(secPrint)secPrint.forEach(o=>setSec(o,false,true));secPrint=null});
+try{if(localStorage.getItem(VIEW_KEY)==='3d')setView(true)}catch(e){}
 boot.hidden = true;
 })();
