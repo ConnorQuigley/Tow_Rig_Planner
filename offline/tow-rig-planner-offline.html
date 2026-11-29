@@ -1154,7 +1154,7 @@ else if (typeof exports === 'object'){
        location    TEXT,                -- truck stop / city and state
        scale_no    TEXT,
        ticket_no   TEXT,
-       weigh_no    INTEGER,             -- 1 = first weigh, 2+ = reweigh
+       weigh_no    INTEGER,             -- the scale's weigh number printed on the ticket
        kind        TEXT NOT NULL DEFAULT 'combo' CHECK (kind IN ('combo','truck','other')),  -- truck + trailer, truck alone
        steer_lb    REAL,                -- steer axle (truck front axle)
        drive_lb    REAL,                -- drive axle(s) (truck rear axle)
@@ -1168,6 +1168,8 @@ else if (typeof exports === 'object'){
        image       BLOB,                -- JPEG, downscaled
        image_type  TEXT
      );`,
+    // v4: on a reweigh, the ticket number of the full-price weigh it follows
+    `ALTER TABLE scale_tickets ADD COLUMN full_ticket_no TEXT;`,
   ];
 
   let SQL = null;
@@ -1427,7 +1429,7 @@ else if (typeof exports === 'object'){
 
     /** Scale tickets without their photos, newest weigh first. */
     listTickets() {
-      return rows(user, `SELECT id, created_at, weighed_at, location, scale_no, ticket_no, weigh_no, kind, steer_lb, drive_lb,
+      return rows(user, `SELECT id, created_at, weighed_at, location, scale_no, ticket_no, weigh_no, full_ticket_no, kind, steer_lb, drive_lb,
         trailer_lb, gross_lb, truck_name, trailer_name, plan, notes, ocr_text, image IS NOT NULL AS has_image
         FROM scale_tickets ORDER BY created_at DESC, id DESC`).map((r) => ({ ...r, plan: (() => { try { return r.plan ? JSON.parse(r.plan) : null; } catch (_) { return null; } })() }));
     },
@@ -1445,7 +1447,7 @@ else if (typeof exports === 'object'){
     },
     /** Inserts (no id) or updates a ticket; image is a Uint8Array, or undefined to keep the stored one. Returns the id. */
     saveTicket(t, image, imageType) {
-      const f = ['weighed_at', 'location', 'scale_no', 'ticket_no', 'weigh_no', 'kind', 'steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb', 'truck_name', 'trailer_name', 'plan', 'notes', 'ocr_text'];
+      const f = ['weighed_at', 'location', 'scale_no', 'ticket_no', 'weigh_no', 'full_ticket_no', 'kind', 'steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb', 'truck_name', 'trailer_name', 'plan', 'notes', 'ocr_text'];
       const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
       const val = (k) => (k.endsWith('_lb') || k === 'weigh_no' ? num(t[k]) : k === 'plan' ? (t.plan ? JSON.stringify(t.plan) : null) : k === 'kind' ? (['combo', 'truck', 'other'].includes(t.kind) ? t.kind : 'other') : t[k] == null ? null : String(t[k]));
       let id = t.id;
@@ -2131,7 +2133,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       workerP = tessP.then(() => window.Tesseract.createWorker('eng', 1, {
         workerPath: BASE + 'worker.min.js', corePath: BASE, langPath: BASE.replace(/\/$/, ''), gzip: true,
         logger: (m) => workerP && workerP.progress && workerP.progress(m),
-      })).then(async (w) => { await w.setParameters({ tessedit_pageseg_mode: '4', preserve_interword_spaces: '1' }); return w; })
+      }))
         .catch((e) => { workerP = null; tessP = null; throw new Error('The ticket reader could not start (' + (e.message || e) + '). Type the figures in instead.'); });
     workerP.progress = progress;
     return workerP;
@@ -2168,15 +2170,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const fixNum = (s) => s.replace(/[Oo]/g, '0').replace(/[Il|!]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
   function numAfter(str) {
     const m = fixNum(str).match(/(\d[\d,.' ]{1,8}\d|\d{3,6})/);
-    if (!m) return null;
+    if (!m) return /^\D{0,30}\b0{1,2}\s*(LB|L8|1B|IB)\b/i.test(fixNum(str)) ? 0 : null;
     let s = m[1].replace(/[^\d]/g, '');
     const v = +s;
-    return v >= 100 && v <= 200000 ? v : null;
+    return (v >= 100 || v === 0) && v <= 200000 ? v : null;
   }
   function parseTicket(text) {
     const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean), U = lines.map((l) => l.toUpperCase());
     const out = {}, found = {};
-    const AX = [['steer_lb', /ST[E3]{1,2}R/], ['drive_lb', /DR[I1L]V[E3]/], ['trailer_lb', /TRA[I1L]L[E3]R/], ['gross_lb', /GR[O0]SS/]];
+    const AX = [['steer_lb', /ST[E3]{1,2}R\s*AX/], ['drive_lb', /DR[I1L]V[E3]\s*AX/], ['trailer_lb', /TRA[I1L]L[E3]R\s*AX/], ['gross_lb', /GR[O0]SS\s*WE[I1L]GHT(?!\s+IS)/]];
     for (const [k, re] of AX) {
       for (let i = 0; i < U.length && out[k] == null; i++) {
         const m = U[i].match(re); if (!m) continue;
@@ -2190,18 +2192,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const all = U.join('\n');
     let m;
     if ((m = all.match(/TICKET\s*(?:#|NO\.?|NUM(?:BER)?)?\s*[:#.]?\s*([0-9OIl]{4,})/))) { out.ticket_no = fixNum(m[1]); found.ticket_no = 'read'; }
-    if ((m = all.match(/WEIGH\s*(?:#|NO\.?|NUM(?:BER)?)\s*[:#.]?\s*([0-9OIl]{1,2})\b/))) { out.weigh_no = +fixNum(m[1]); found.weigh_no = 'read'; }
-    if (out.weigh_no == null && /RE-?\s?WEIGH/.test(all)) { out.weigh_no = 2; found.weigh_no = 'read'; }
+    if ((m = all.match(/WEIGH\s*(?:#|NO\.?|NUM(?:BER)?)\s*[:#.]?\s*\n?\s*([0-9OIl]{1,6})\b/))) { out.weigh_no = +fixNum(m[1]); found.weigh_no = 'read'; }
     if ((m = all.match(/SCALE\s*(?:#|NO\.?|NUM(?:BER)?)\s*[:#.]?\s*([0-9OIl]{1,6})\b/))) { out.scale_no = fixNum(m[1]); found.scale_no = 'read'; }
-    const dm = all.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/), tm = all.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]\.?M\.?)?/);
+    let dm = all.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/); const tm = all.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]\.?M\.?)?/);
+    if (dm && (+dm[1] > 12 || +dm[1] < 1 || +dm[2] > 31)) dm = null;
     if (dm || tm) {
       out.weighed_at = [dm ? `${dm[1].padStart(2, '0')}/${dm[2].padStart(2, '0')}/${dm[3].length === 2 ? '20' + dm[3] : dm[3]}` : '', tm ? `${tm[1]}:${tm[2]}${tm[3] ? ' ' + tm[3].replace(/\./g, '') : ''}` : ''].filter(Boolean).join(' ');
       found.weighed_at = 'read';
     }
     // location: "CITY, ST" (optionally with a ZIP), plus the truck stop's name when it is on the line above
     for (let i = 0; i < lines.length; i++) {
-      const lm = U[i].match(/([A-Z][A-Z .'\-]{2,}),?\s+([A-Z]{2})\b(?:\s+\d{5})?/);
-      if (lm && STATES.includes(lm[2]) && !/STEER|DRIVE|TRAILER|GROSS|TICKET|WEIGH|SCALE|CAT SCALE|GUARANTEE/.test(U[i])) {
+      const lm = U[i].match(/([A-Z][A-Z .'\-]{2,}),?\s+([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/);
+      const stop = i > 0 && /PILOT|FLYING J|LOVE'?S|PETRO|TRAVEL ?CENTER|\bTA\b|SAPP|KWIK|BUC-?EE|AMBEST|ROADY|LITTLE AMERICA|TRUCK ?STOP|PLAZA/.test(U[i - 1]);
+      if (lm && STATES.includes(lm[2]) && (/,|\d{5}/.test(U[i]) || stop) && !/STEER|DRIVE|TRAILER|GROSS|TICKET|WEIGH|SCALE|CAT SCALE|GUARANTEE|WALCOTT/.test(U[i])) {
         const city = lm[1].trim().replace(/\s+/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
         const tc = (x) => x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bTa\b/, 'TA');
         const prev = i > 0 && /PILOT|FLYING J|LOVE'?S|PETRO|TRAVEL ?CENTER|\bTA\b|SAPP|KWIK|BUC-?EE|AMBEST|ROADY|LITTLE AMERICA|TRUCK ?STOP|PLAZA/.test(U[i - 1]) ? tc(lines[i - 1].replace(/\s+/g, ' ').trim()) + ', ' : '';
@@ -2220,6 +2223,226 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (rest >= 0 && (miss !== 'trailer_lb' || rest > 300)) { t[miss] = rest; if (found) found[miss] = 'calc'; }
       else if (miss === 'trailer_lb' && rest >= 0 && rest <= 300) { t.trailer_lb = 0; if (found) found.trailer_lb = 'calc'; }
     }
+  }
+  // ---------- CAT Scale ticket layout ----------
+  // CAT tickets are pre-printed forms: the dot-matrix values sit beside fixed labels (STEER AXLE, DRIVE AXLE, TRAILER AXLE,
+  // GROSS WEIGHT, DATE:, SCALE:, LOCATION:, TICKET NUMBER, WEIGH NUMBER, TICKET # OF FULL $ WEIGH). The first pass finds
+  // the labels; each value is then read again from just its own patch, digits only, with the printer's dots joined up.
+  // CAT scales weigh in 20 lb steps and the three axle groups add up to the gross, which settles most misreads.
+  const norm = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9#:$]/g, '');
+  function findLabels(words) {
+    const W = words.map((w) => ({ t: norm(w.text), b: w.bbox })).filter((w) => w.t);
+    const next = (w) => W.filter((v) => v !== w && v.b.x0 >= w.b.x1 - 4 && v.b.x0 - w.b.x1 < (w.b.y1 - w.b.y0) * 3 && Math.abs((v.b.y0 + v.b.y1) / 2 - (w.b.y0 + w.b.y1) / 2) < (w.b.y1 - w.b.y0) * .8).sort((a, c) => a.b.x0 - c.b.x0)[0];
+    const box = (a, c) => ({ x0: Math.min(a.b.x0, c ? c.b.x0 : 1e9), y0: Math.min(a.b.y0, c ? c.b.y0 : 1e9), x1: Math.max(a.b.x1, c ? c.b.x1 : 0), y1: Math.max(a.b.y1, c ? c.b.y1 : 0) });
+    const pair = (re, re2, merged) => {
+      const out = [];
+      for (const w of W) {
+        if (merged && merged.test(w.t)) { out.push(box(w)); continue; }
+        if (!re.test(w.t)) continue;
+        const n = next(w); if (n && re2.test(n.t)) out.push(box(w, n));
+      }
+      return out;
+    };
+    const L = {
+      steer: pair(/^ST[E3]{1,2}R$/, /^AX/, /^ST[E3]{1,2}RAX/), drive: pair(/^DR[I1L]V[E3]$/, /^AX/, /^DR[I1L]V[E3]AX/),
+      trailer: pair(/^TRA[I1L]L[E3]R$/, /^AX/, /^TRA[I1L]L[E3]RAX/), gross: pair(/GR[O0]SS$/, /^W[E3][I1L]GHT/, /GR[O0]SSW[E3][I1L]GHT/),
+      date: W.filter((w) => /^DATE:?$/.test(w.t)).map((w) => box(w)), scale: W.filter((w) => /^SCALE:$/.test(w.t)).map((w) => box(w)), loc: W.filter((w) => /^LOCAT[I1L]ON:?$/.test(w.t)).map((w) => box(w)),
+      ticket: pair(/^T[I1L]CKET$/, /^NUMB/, /^T[I1L]CKETNUMB/), weigh: pair(/^WE[I1L]GH$/, /^NUMB/, /^WE[I1L]GHNUMB/),
+      full: W.filter((w) => /F[UI1L]{1,3}L?\$?WE[I1L]GH|^RE-?WE[I1L]GH\)?$/.test(w.t)).map((w) => box(w)),
+    };
+    // the axle and gross labels form one column: the "GROSS WEIGHT" that matters is the lowest one (the boxed notice above uses the same words)
+    const st = L.steer[0] || L.trailer[0] || L.drive[0];
+    if (st) L.date = L.date.filter((d) => d.x1 < st.x0 && d.y0 > st.y0 - (st.y1 - st.y0) * 4).sort((a, c) => Math.abs(a.y0 - st.y0) - Math.abs(c.y0 - st.y0));
+    L.gross = L.gross.filter((g) => !st || (g.y0 > st.y1 && Math.abs(g.x0 - st.x0) < (st.y1 - st.y0) * 12)).sort((a, c) => c.y0 - a.y0).slice(0, 1);
+    for (const k of ['drive', 'trailer']) if (st) L[k] = L[k].filter((g) => g.y0 >= st.y0 - 2 && Math.abs(g.x0 - st.x0) < (st.y1 - st.y0) * 6);
+    return L;
+  }
+  function crop(src, x0, y0, x1, y1, h, enhance) {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(src.width, Math.round(x1)); y1 = Math.min(src.height, Math.round(y1));
+    if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+    const k = Math.max(1, Math.min(4, 44 / Math.max(6, h))), pad = 16, cv = document.createElement('canvas');
+    const w = Math.round((x1 - x0) * k), ht = Math.round((y1 - y0) * k);
+    cv.width = w + pad * 2; cv.height = ht + pad * 2;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(src, x0, y0, x1 - x0, y1 - y0, pad, pad, w, ht);
+    { const d = c.getImageData(pad, pad, w, ht).data, hs = new Uint32Array(256); for (let i = 0; i < d.length; i += 4) hs[d[i]]++;
+      let n = 0, med = 255; for (let i = 0; i < 256; i++) { n += hs[i]; if (n >= d.length / 8) { med = i; break; } } // paper is the lighter majority: use the 50th percentile of the light half
+      n = 0; const half = d.length / 4 / 2; for (let i = 255; i >= 0; i--) { n += hs[i]; if (n >= half) { med = i; break; } }
+      c.fillStyle = `rgb(${med},${med},${med})`; c.fillRect(0, 0, cv.width, pad); c.fillRect(0, pad + ht, cv.width, pad); c.fillRect(0, 0, pad, cv.height); c.fillRect(pad + w, 0, pad, cv.height); }
+    if (enhance) { // local-mean threshold (copes with shadows across the paper); mode 2 first blurs to join dot-matrix dots
+      const d = c.getImageData(0, 0, cv.width, cv.height), p = d.data, W = cv.width, H = cv.height, g = new Float64Array(W * H);
+      for (let i = 0; i < W * H; i++) g[i] = p[i * 4];
+      const ch = h * k, br = enhance === 2 ? Math.max(1, Math.round(ch * .045)) : 0, win = Math.max(6, Math.round(ch * (enhance === 2 ? .55 : .35)));
+      if (br) {
+        const t = new Float64Array(W * H);
+        for (let pass = 0; pass < 2; pass++) {
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let a = 0, n = 0; for (let q = -br; q <= br; q++) { const xx = x + q; if (xx >= 0 && xx < W) { a += g[y * W + xx]; n++; } } t[y * W + x] = a / n; }
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let a = 0, n = 0; for (let q = -br; q <= br; q++) { const yy = y + q; if (yy >= 0 && yy < H) { a += t[yy * W + x]; n++; } } g[y * W + x] = a / n; }
+        }
+      }
+      const I = new Float64Array((W + 1) * (H + 1));
+      for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+      const kk = enhance === 2 ? .85 : .82;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const xa = Math.max(0, x - win), xb = Math.min(W, x + win + 1), ya = Math.max(0, y - win), yb = Math.min(H, y + win + 1);
+        const m = (I[yb * (W + 1) + xb] - I[ya * (W + 1) + xb] - I[yb * (W + 1) + xa] + I[ya * (W + 1) + xa]) / ((xb - xa) * (yb - ya));
+        const v = g[y * W + x] < m * kk ? 0 : 255, o = (y * W + x) * 4; p[o] = p[o + 1] = p[o + 2] = v;
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < pad || y < pad || x >= pad + w || y >= pad + ht) { const o = (y * W + x) * 4; p[o] = p[o + 1] = p[o + 2] = 255; }
+      c.putImageData(d, 0, 0);
+    }
+    cv.meta = { x0, y0, k, pad };
+    return cv;
+  }
+  async function ocrCrop(w, cv, psm, white) {
+    if (!cv) return null;
+    await w.setParameters({ tessedit_pageseg_mode: String(psm), tessedit_char_whitelist: white || '', preserve_interword_spaces: '1' });
+    const { data } = await w.recognize(cv);
+    if (window.__tkDebug) window.__tkDebug.push({ img: cv.toDataURL('image/png'), text: data.text, psm, white });
+    return data;
+  }
+  // a weight from one printed line: "5560 1b", "5 0 8 0 lb", "40601b" (the unit read as 1b), "00 lb"
+  function weightOf(line) {
+    let s = String(line || '').replace(/[^0-9lbIo ]/g, ' ').replace(/\s+(l|1)?\s*b\b.*$/i, '').replace(/[lbIo]+.*$/, '');
+    let d = s.replace(/\s+/g, '');
+    if (!d) return null;
+    // values end in 0 (20 lb steps); drop a stray "1" from a unit glued to the number
+    if (!/0$/.test(d) && /0[1l]$/.test(d)) d = d.slice(0, -1);
+    const v = +d;
+    return isFinite(v) && v <= 200000 ? v : null;
+  }
+  const isCat = (v) => v != null && v % 20 === 0;
+  async function readCat(w, src, words, done, textWeights) {
+    const L = findLabels(words), out = {}, found = {};
+    const ax = ['steer', 'drive', 'trailer', 'gross'], key = { steer: 'steer_lb', drive: 'drive_lb', trailer: 'trailer_lb', gross: 'gross_lb' };
+    const lab = {}; for (const k of ax) if (L[k][0]) lab[k] = L[k][0];
+    const have = ax.filter((k) => lab[k]);
+    if (have.length) {
+      const h = Math.max(...have.map((k) => lab[k].y1 - lab[k].y0)), idx = (k) => ax.indexOf(k);
+      // row spacing from the labels found (about 3.6 label heights on a CAT ticket), then fill in any label the first pass missed
+      let gap = h * 3.6; if (have.length > 1) { const a = lab[have[0]], c = lab[have[have.length - 1]]; gap = ((c.y0 + c.y1) - (a.y0 + a.y1)) / 2 / (idx(have[have.length - 1]) - idx(have[0])); }
+      const ref = lab[have[0]], yc = (k) => (lab[k] ? (lab[k].y0 + lab[k].y1) / 2 : (ref.y0 + ref.y1) / 2 + (idx(k) - idx(have[0])) * gap);
+      const xL = Math.max(...have.map((k) => lab[k].x1)) + h * .4, xR = xL + src.width * .26;
+      const yTop = yc('steer') - gap * .62, yBot = yc('gross') + gap * .45;
+      const pick = (data) => { // assign each printed line to the nearest label row
+        const lines = (data && data.lines || []).map((l) => ({ v: weightOf(l.text), y: data.meta.y0 + ((l.bbox.y0 + l.bbox.y1) / 2 - data.meta.pad) / data.meta.k })).filter((l) => l.v != null);
+        // one line per row: closest pairs first, no line used twice
+        const pairs = []; for (const k of ax) for (const l of lines) { const dd = Math.abs(l.y - (yc(k) - h * .35)); if (dd < gap * .5) pairs.push([dd, k, l]); }
+        const r = {}, used = new Set(); for (const [, k, l] of pairs.sort((a, c) => a[0] - c[0])) if (!(k in r) && !used.has(l)) { r[k] = l.v; used.add(l); }
+        return r;
+      };
+      const sets = [];
+      for (const enh of [1, 2, 0]) {
+        const cv = crop(src, xL, yTop, xR, yBot, h, enh), d = await ocrCrop(w, cv, 6, '0123456789lb ');
+        if (d) { d.meta = cv.meta; sets.push(pick(d)); }
+        done();
+      }
+      if (textWeights) sets.push(textWeights);
+      // choose per row among the readings so the axles add up to the gross, preferring 20 lb steps
+      const cand = (k) => [...new Set(sets.map((r) => r[k]).filter((v) => v != null))];
+      let best = null;
+      const C = ax.map((k) => { const c = cand(k); return c.length ? c : [null]; });
+      for (const a of C[0]) for (const b of C[1]) for (const c of C[2]) for (const g of C[3]) {
+        const vals = [a, b, c, g], n = vals.filter((v) => v != null).length, cat = vals.filter(isCat).length;
+        const ok = a != null && b != null && c != null && g != null && Math.abs(a + b + c - g) <= 20;
+        const score = (ok ? 100 : 0) + cat * 3 + n;
+        if (!best || score > best.score) best = { score, vals, ok };
+      }
+      if (best) ax.forEach((k, i) => { if (best.vals[i] != null) { out[key[k]] = best.vals[i]; found[key[k]] = best.ok ? 'read' : 'check'; } });
+      out._sumOk = best && best.ok;
+    }
+    const h0 = (b) => b.y1 - b.y0;
+    // every reading of one patch that passes a check, trying the plain, thresholded and dot-joined versions
+    const reads = async (b, x0, y0, x1, y1, white, psm, ok, th) => {
+      const r = [];
+      for (const enh of [1, 2, 0]) { const d = await ocrCrop(w, crop(src, x0, y0, x1, y1, th || h0(b), enh), psm, white); done(); const t = d ? d.text.trim() : ''; const v = ok(t); if (v != null) r.push(v); }
+      return r;
+    };
+    const vote = (arr) => { const m = new Map(); arr.forEach((v) => m.set(v, (m.get(v) || 0) + 1)); return [...m.entries()].sort((a, c) => c[1] - a[1]).map((e) => e[0]); };
+    const digits = (min, max) => (t) => { const m = t.replace(/[^\d\n ]/g, '').split(/\n/).map((x) => x.replace(/\s/g, '')).find((x) => x.length >= min && x.length <= max); return m || null; };
+    if (L.date[0]) { // DATE:  12-09-18 (month-day-year)
+      const b = L.date[0], hh = h0(b);
+      const ds = await reads(b, b.x1 + hh * .3, b.y0 - hh * .9, b.x1 + src.width * .16, b.y1 + hh * .9, '0123456789-/.', 6, (t) => { const m = t.match(/(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{2,4})/); return m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 ? `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3].length === 2 ? '20' + m[3] : m[3]}` : null; });
+      if (ds.length) { out.date = vote(ds)[0]; found.weighed_at = 'read'; }
+    }
+    const sc = L.scale[0], lc = L.loc[0];
+    if (sc) {
+      const hh = h0(sc), v = await reads(sc, sc.x1 + hh * .3, sc.y0 - hh * .7, sc.x1 + src.width * .1, sc.y1 + hh * .5, '0123456789', 6, digits(2, 6));
+      if (v.length) { out.scale_no = vote(v)[0]; found.scale_no = 'read'; }
+    }
+    // the time sits at the left, on or just above the SCALE: row (one row above LOCATION:)
+    const tAnchor = sc || (lc && { x0: lc.x1 - h0(lc) * 4.3, y0: lc.y0 - h0(lc) * 1.75, x1: lc.x1, y1: lc.y1 - h0(lc) * 1.75 });
+    if (tAnchor) {
+      const hh = h0(tAnchor), v = await reads(tAnchor, tAnchor.x0 - src.width * .19, tAnchor.y0 - hh * 2.6, tAnchor.x0 - hh * .5, tAnchor.y1 + hh * .6, '0123456789:', 6, (t) => { const m = t.match(/\b([01]?\d|2[0-3])\s*:\s*([0-5]\d)\b/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null; });
+      if (v.length) { out.time = vote(v)[0]; found.weighed_at = 'read'; }
+    }
+    // LOCATION: three lines (stop, road, city and state) right of the label, up to the weight-label column; when the
+    // label itself was missed, they start one row below SCALE:
+    const right = have.length ? Math.min(...have.map((k) => lab[k].x0)) : null;
+    const locBox = lc ? { x0: lc.x1 + h0(lc) * .3, y0: lc.y0 - h0(lc) * .7, h: h0(lc), n: 5.6 } : sc ? { x0: sc.x1 + h0(sc) * .3, y0: sc.y0 - h0(sc) * .1, h: Math.min(h0(sc), 24), n: 7 } : null;
+    if (locBox) {
+      const hh = locBox.h, x1 = right ? Math.max(locBox.x0 + hh * 6, right - hh * .4) : locBox.x0 + src.width * .3;
+      const d = await ocrCrop(w, crop(src, locBox.x0, locBox.y0, x1, locBox.y0 + hh * locBox.n, hh, 1), 6, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /@&#.-\'');
+      done();
+      let ls = (d ? d.text : '').split(/\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      if (ls.length && /^\d{2,6}$/.test(ls[0].replace(/\s/g, ''))) { if (!out.scale_no) { out.scale_no = ls[0].replace(/\s/g, ''); found.scale_no = 'read'; } ls.shift(); }
+      ls = ls.filter((x) => /[A-Z]{2}/.test(x));
+      const end = ls.findIndex((x) => { const m = x.match(/[ ,]([A-Z]{2})$/); return m && STATES.includes(m[1]); });
+      if (end >= 0) ls = ls.slice(0, end + 1); else ls = ls.slice(0, 3);
+      if (ls.length) {
+        const tc = (x) => x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()), last = ls[ls.length - 1].match(/^(.*?)[ ,]+([A-Z]{2})$/), parts = end >= 0 ? ls.slice(0, -1) : ls;
+        if (parts.length) parts[0] = tc(parts[0]);
+        if (end >= 0 && last) parts.push(tc(last[1]) + ', ' + last[2]);
+        out.location = parts.join(', '); found.location = 'read';
+      }
+    }
+    // ticket number: above "TICKET NUMBER" (or right of it), and again under the time; the weigh number (bottom left)
+    // repeats its last four digits, or those of the full-price ticket on a reweigh
+    const tks = [], wns = [], fulls = [];
+    if (L.ticket[0]) {
+      const b = L.ticket[0], hh = h0(b);
+      tks.push(...await reads(b, b.x0 - hh * 4, b.y0 - hh * 4.2, b.x1 + hh * 2, b.y0 - hh * .05, '0123456789 ', 6, digits(6, 14), hh * 2));
+      if (!tks.length) tks.push(...await reads(b, b.x0 - hh, b.y1 + hh * .05, b.x1 + hh * 6, b.y1 + hh * 2.6, '0123456789 ', 6, digits(6, 14)));
+      if (!tks.length) tks.push(...await reads(b, b.x1 + hh * .3, b.y0 - hh * .8, b.x1 + src.width * .22, b.y1 + hh * .8, '0123456789 ', 6, digits(6, 14)));
+    }
+    const under = lc || sc;
+    if (under) { const hh = h0(under); tks.push(...await reads(under, under.x0 - src.width * .2, under.y0 - hh * 1.2, under.x0 - hh * .3, under.y1 + hh * .4, '0123456789 ', 6, digits(6, 14))); }
+    if (L.weigh[0]) { const b = L.weigh[0], hh = h0(b); wns.push(...await reads(b, b.x0 - hh, b.y1 + hh * .1, b.x1 + hh, b.y1 + hh * 2.4, '0123456789 ', 6, digits(3, 6))); }
+    if (L.full.length) {
+      const b = L.full.reduce((a, c) => ({ x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1) })), hh = Math.min(...L.full.map(h0));
+      fulls.push(...await reads(b, b.x1 + hh * .4, b.y0 - hh * 3.6, Math.min(src.width, b.x1 + src.width * .22), b.y1 + hh * .3, '0123456789 ', 6, digits(6, 14)));
+    }
+    const wn = vote(wns)[0];
+    // complete a number cut off at the page edge from the weigh number it should end with (2727680 + 6805 -> 27276805)
+    const fit = (n) => { if (!n || !wn || n.endsWith(wn)) return n; for (let q = wn.length - 1; q >= 1; q--) if (n.endsWith(wn.slice(0, q))) return n + wn.slice(q); return n; };
+    const score = (n) => tks.filter((x) => x === n).length * 2 + (wn && n.endsWith(wn) ? 3 : 0) + (n.length === 8 || n.length === 13 ? 2 : 0);
+    let full = vote(fulls.map(fit))[0];
+    let tk = vote(tks).sort((a, c) => score(c) - score(a))[0];
+    if (tk) { out.ticket_no = tk; found.ticket_no = new Set(tks).size > 1 && !(wn && tk.endsWith(wn)) ? 'check' : 'read'; }
+    if (wn) { out.weigh_no = +wn; found.weigh_no = 'read'; }
+    if (full && full !== tk) { out.full_ticket_no = full; found.full_ticket_no = 'read'; }
+    const anchored = [];
+    if (have.length) anchored.push('steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb');
+    if (L.loc[0] || L.scale[0]) anchored.push('location');
+    if (L.ticket[0]) anchored.push('ticket_no');
+    if (L.weigh[0]) anchored.push('weigh_no');
+    return { out, found, labels: have.length, anchored };
+  }
+  // the whole read: one pass over the page, then the CAT-layout pass; falls back to the text when no labels are found
+  async function readTicket(w, src, onStep) {
+    await w.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '', preserve_interword_spaces: '1' });
+    const { data } = await w.recognize(src);
+    let steps = 0; const done = () => onStep(++steps);
+    if (window.__tkDebug) window.__tkDebug.push({ labels: findLabels(data.words || []), W: src.width, H: src.height });
+    const base = parseTicket(data.text), tw = {}; for (const k of ['steer', 'drive', 'trailer', 'gross']) if (base.out[k + '_lb'] != null) tw[k] = base.out[k + '_lb'];
+    const cat = await readCat(w, src, data.words || [], done, tw);
+    await w.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '' });
+    const out = { ...base.out }, found = { ...base.found };
+    for (const k of Object.keys(cat.out)) if (!k.startsWith('_') && k !== 'date' && k !== 'time' && cat.out[k] != null) { out[k] = cat.out[k]; found[k] = cat.found[k]; }
+    // when the layout pass found the weight labels, trust only its weights (the text pass can pick up stray numbers)
+    for (const k of cat.anchored) if (cat.out[k] == null && base.found[k]) { delete out[k]; delete found[k]; }
+    if (cat.out.date || cat.out.time) { out.weighed_at = [cat.out.date || (base.out.weighed_at || '').split(' ')[0], cat.out.time || ''].filter(Boolean).join(' '); found.weighed_at = 'read'; }
+    return { text: data.text, out, found, sumOk: cat.out._sumOk };
   }
   const sumOff = (t) => { const a = ['steer_lb', 'drive_lb', 'trailer_lb'].map((k) => +t[k] || 0), g = +t.gross_lb; return g > 0 && a.some(Boolean) ? a[0] + a[1] + a[2] - g : null; };
 
@@ -2241,15 +2464,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       draft = { t: { kind: 'combo' }, found: {}, bytes, preview: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), reading: 0, status: 'Starting the ticket reader…' };
       editor();
       try {
-        const w = await getWorker((m) => { if (!draft) return; if (m.status === 'recognizing text') { draft.reading = m.progress; draft.status = `Reading the ticket… ${Math.round(m.progress * 100)}%`; } else if (/load|initializ/i.test(m.status)) draft.status = 'Loading the ticket reader (first time only)…'; prog(); });
-        const { data } = await w.recognize(read);
+        const w = await getWorker((m) => { if (!draft) return; if (m.status === 'recognizing text' && !draft.checking) { draft.reading = m.progress; draft.status = `Reading the ticket… ${Math.round(m.progress * 100)}%`; } else if (/load|initializ/i.test(m.status)) draft.status = 'Loading the ticket reader (first time only)…'; prog(); });
+        const res = await readTicket(w, read, (n) => { if (!draft) return; draft.checking = true; draft.reading = Math.min(.99, .9 + n * .01); draft.status = 'Checking each figure…'; prog(); });
         if (!draft) return;
-        const { out, found } = parseTicket(data.text);
-        Object.assign(draft.t, out, { ocr_text: data.text.trim() });
+        const { out, found } = res;
+        Object.assign(draft.t, out, { ocr_text: res.text.trim() });
         draft.found = found; reconcile(draft.t, draft.found);
         if (+draft.t.trailer_lb > 0) draft.t.kind = 'combo'; else if (draft.t.trailer_lb != null && +draft.t.trailer_lb === 0) draft.t.kind = 'truck';
-        const n = ['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb'].filter((k) => draft.found[k] === 'read').length;
-        draft.status = n ? `Read ${n} of 4 weights${draft.found.ticket_no ? ' and the ticket number' : ''}. Check each figure against the ticket before saving.` : 'Couldn\'t pick out the weights. Type them in from the ticket (the text that was read is below).';
+        const n = ['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb'].filter((k) => draft.found[k] === 'read' || draft.found[k] === 'check').length;
+        draft.status = n ? `Read ${n} of 4 weights${draft.found.ticket_no ? ' and the ticket number' : ''}${res.sumOk ? '; the axles add up to the gross' : ''}. Check each figure against the ticket before saving.` : 'Couldn\'t pick out the weights. Type them in from the ticket (the text that was read is below).';
       } catch (e) { if (draft) draft.status = e.message; }
       if (draft) { draft.reading = null; editor(); }
     }
@@ -2257,7 +2480,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function editor() {
       const box = $('#tkEdit');
       if (!draft) { box.innerHTML = ''; return; }
-      const t = draft.t, f = draft.found, tag = (k) => (f[k] === 'read' ? '<small class="tk-read">read</small>' : f[k] === 'calc' ? '<small class="tk-calc">calculated</small>' : '');
+      const t = draft.t, f = draft.found, tag = (k) => (f[k] === 'read' ? '<small class="tk-read">read</small>' : f[k] === 'check' ? '<small class="tk-calc" title="Read, but not certain: compare with the paper ticket">check</small>' : f[k] === 'calc' ? '<small class="tk-calc">calculated</small>' : '');
       const inp = (k, label, type = 'text', x = '') => `<label>${label} ${tag(k)}<input data-k="${k}" type="${type}" ${type === 'number' ? 'min="0" step="10" inputmode="numeric"' : ''} value="${esc(t[k] ?? '')}" ${x}></label>`;
       const off = sumOff(t);
       box.innerHTML = `<div class="tk-ed">
@@ -2269,7 +2492,7 @@ ${draft.reading != null ? `<div class="tk-prog" id="tkProg" role="status"><span>
 ${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'Drive axle (truck rear), lb', 'number')}${inp('trailer_lb', 'Trailer axle(s), lb', 'number')}${inp('gross_lb', 'Gross, lb', 'number')}
 </div>
 <p class="tk-sum ${off == null ? '' : Math.abs(off) <= 20 ? 'ok' : 'warn'}" id="tkSum">${off == null ? '' : Math.abs(off) <= 20 ? 'Axles add up to the gross.' : `Axles add up to ${fmt(Math.abs(off))} lb ${off > 0 ? 'more' : 'less'} than the gross: check the figures against the ticket.`}</p>
-<div class="grid">${inp('weighed_at', 'Date and time on the ticket')}${inp('location', 'Scale location')}${inp('ticket_no', 'Ticket #')}${inp('weigh_no', 'Weigh # (2+ = reweigh)', 'number', 'step="1" max="9"')}${inp('scale_no', 'Scale #')}</div>
+<div class="grid">${inp('weighed_at', 'Date and time on the ticket')}${inp('location', 'Scale location')}${inp('ticket_no', 'Ticket #')}${inp('weigh_no', 'Weigh number', 'number', 'step="1"')}${inp('scale_no', 'Scale #')}${inp('full_ticket_no', 'Ticket # of full weigh (reweighs only)')}</div>
 <label>Notes<textarea data-k="notes" rows="2" placeholder="e.g. loaded for the Saturday job, WDH bars on 5 links">${esc(t.notes || '')}</textarea></label>
 <details ${t.ocr_text ? '' : 'hidden'}><summary>Text read from the photo</summary><textarea data-k="ocr_text" rows="8" class="tk-ocr">${esc(t.ocr_text || '')}</textarea><button type="button" id="tkReparse">Read the weights from this text again</button></details>
 <div class="btns"><button type="button" class="pri" id="tkSave" ${draft.reading != null ? 'disabled' : ''}>${t.id ? 'Save changes' : 'Save ticket'}</button><button type="button" id="tkCancel">Cancel</button>${t.id ? '<button type="button" id="tkDel" class="danger">Delete</button>' : ''}</div>
@@ -2313,7 +2536,7 @@ ${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'D
       box.innerHTML = list.length ? `<p class="hint" style="margin:0 0 8px">Tick tickets to compare. One ticket is checked against the plan; two or more are lined up side by side.</p><ul class="tk-list">${list.map((t) => {
         let thumb = ''; if (t.has_image) { const b = store().ticketImage(t.id); if (b) { const u = URL.createObjectURL(b); urls.push(u); thumb = `<img src="${u}" alt="" loading="lazy">`; } }
         return `<li class="${cmp.has(t.id) ? 'on' : ''}"><label class="tk-pick"><input type="checkbox" data-cmp="${t.id}" ${cmp.has(t.id) ? 'checked' : ''} aria-label="Compare the ticket from ${esc(title(t))}"></label><div class="tk-th">${thumb || '<span>No photo</span>'}</div>
-<div class="tk-info"><b>${esc(title(t))}</b>${t.weigh_no > 1 ? ' <small class="tk-calc">reweigh</small>' : ''}<br><span>${esc([KIND[t.kind], t.location, t.ticket_no ? 'Ticket ' + t.ticket_no : ''].filter(Boolean).join(' · '))}</span><br>
+<div class="tk-info"><b>${esc(title(t))}</b>${t.full_ticket_no ? ' <small class="tk-calc">reweigh</small>' : ''}<br><span>${esc([KIND[t.kind], t.location, t.ticket_no ? 'Ticket ' + t.ticket_no : ''].filter(Boolean).join(' · '))}</span><br>
 <span>Steer ${lb(t.steer_lb)} · Drive ${lb(t.drive_lb)}${t.kind !== 'truck' ? ' · Trailer ' + lb(t.trailer_lb) : ''} · <b>Gross ${lb(t.gross_lb)}</b></span></div>
 <div class="tk-act"><button type="button" data-edit="${t.id}">Open</button></div></li>`;
       }).join('')}</ul>` : '<p class="hint" style="margin:0">No tickets yet. Weigh the rig, then photograph the ticket.</p>';
@@ -3176,7 +3399,7 @@ async function buildPdf(){
  head('Warnings');if(L.length)L.forEach(([s,m])=>para((s==='bad'?'[FAIL] ':s==='info'?'[NOTE] ':'[WARN] ')+m,10,false,scol[s]||[93,101,107]));else para(c.none?'No warnings. Every truck rating is within limits.':'No warnings. Every rating is within limits and tongue weight is in range.',10,false,scol.ok);
  if(S.pdf.tickets){let TK=[];try{TK=TowDB.user.listTickets()}catch(e){}
   if(TK.length){head('Scale tickets');const lbs=v=>v==null||v===''?'-':fmt(+v);
-   table(['Weighed','Where / ticket','Steer','Drive','Trailer','Gross'],TK.slice(0,12).map(k=>[(k.weighed_at||new Date(k.created_at).toLocaleDateString())+(k.kind==='truck'?' (truck alone)':''),[k.location,k.ticket_no?'#'+k.ticket_no:'',k.weigh_no>1?'reweigh':''].filter(Boolean).join(' ')||'-',lbs(k.steer_lb),lbs(k.drive_lb),k.kind==='truck'?'-':lbs(k.trailer_lb),lbs(k.gross_lb)]),[110,CW-110-4*62,-62,-62,-62,-62]);
+   table(['Weighed','Where / ticket','Steer','Drive','Trailer','Gross'],TK.slice(0,12).map(k=>[(k.weighed_at||new Date(k.created_at).toLocaleDateString())+(k.kind==='truck'?' (truck alone)':''),[k.location,k.ticket_no?'#'+k.ticket_no:'',k.full_ticket_no?'reweigh':''].filter(Boolean).join(' ')||'-',lbs(k.steer_lb),lbs(k.drive_lb),k.kind==='truck'?'-':lbs(k.trailer_lb),lbs(k.gross_lb)]),[110,CW-110-4*62,-62,-62,-62,-62]);
    const hk=TK.find(k=>k.kind==='combo'&&+k.trailer_lb>0),al=hk&&TK.find(k=>k.kind==='truck'&&Math.abs(new Date(k.created_at)-new Date(hk.created_at))<36e5*24);
    if(hk&&al){const tw=(+hk.steer_lb+ +hk.drive_lb)-(+al.steer_lb+ +al.drive_lb),trw=+hk.gross_lb-+al.gross_lb;if(trw>0)para(`From the latest hooked-up and truck-alone tickets: tongue weight about ${fmt(Math.round(tw))} lb (${(tw/trw*100).toFixed(1)}% of a ${fmt(Math.round(trw))} lb trailer).`,9.5)}
    if(TK.length>12)para(`Plus ${TK.length-12} older ticket${TK.length>13?'s':''} saved on this device.`,8.5,false,[93,101,107])}}

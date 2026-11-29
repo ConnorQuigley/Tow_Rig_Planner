@@ -82,7 +82,7 @@
        location    TEXT,                -- truck stop / city and state
        scale_no    TEXT,
        ticket_no   TEXT,
-       weigh_no    INTEGER,             -- 1 = first weigh, 2+ = reweigh
+       weigh_no    INTEGER,             -- the scale's weigh number printed on the ticket
        kind        TEXT NOT NULL DEFAULT 'combo' CHECK (kind IN ('combo','truck','other')),  -- truck + trailer, truck alone
        steer_lb    REAL,                -- steer axle (truck front axle)
        drive_lb    REAL,                -- drive axle(s) (truck rear axle)
@@ -96,6 +96,8 @@
        image       BLOB,                -- JPEG, downscaled
        image_type  TEXT
      );`,
+    // v4: on a reweigh, the ticket number of the full-price weigh it follows
+    `ALTER TABLE scale_tickets ADD COLUMN full_ticket_no TEXT;`,
   ];
 
   let SQL = null;
@@ -355,7 +357,7 @@
 
     /** Scale tickets without their photos, newest weigh first. */
     listTickets() {
-      return rows(user, `SELECT id, created_at, weighed_at, location, scale_no, ticket_no, weigh_no, kind, steer_lb, drive_lb,
+      return rows(user, `SELECT id, created_at, weighed_at, location, scale_no, ticket_no, weigh_no, full_ticket_no, kind, steer_lb, drive_lb,
         trailer_lb, gross_lb, truck_name, trailer_name, plan, notes, ocr_text, image IS NOT NULL AS has_image
         FROM scale_tickets ORDER BY created_at DESC, id DESC`).map((r) => ({ ...r, plan: (() => { try { return r.plan ? JSON.parse(r.plan) : null; } catch (_) { return null; } })() }));
     },
@@ -373,7 +375,7 @@
     },
     /** Inserts (no id) or updates a ticket; image is a Uint8Array, or undefined to keep the stored one. Returns the id. */
     saveTicket(t, image, imageType) {
-      const f = ['weighed_at', 'location', 'scale_no', 'ticket_no', 'weigh_no', 'kind', 'steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb', 'truck_name', 'trailer_name', 'plan', 'notes', 'ocr_text'];
+      const f = ['weighed_at', 'location', 'scale_no', 'ticket_no', 'weigh_no', 'full_ticket_no', 'kind', 'steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb', 'truck_name', 'trailer_name', 'plan', 'notes', 'ocr_text'];
       const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
       const val = (k) => (k.endsWith('_lb') || k === 'weigh_no' ? num(t[k]) : k === 'plan' ? (t.plan ? JSON.stringify(t.plan) : null) : k === 'kind' ? (['combo', 'truck', 'other'].includes(t.kind) ? t.kind : 'other') : t[k] == null ? null : String(t[k]));
       let id = t.id;
