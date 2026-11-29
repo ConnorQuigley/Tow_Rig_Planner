@@ -240,3 +240,5 @@ button.danger{color:var(--red)}
 a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;line-height:1.25;text-align:center}
 a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
 .tk-find a.btn:not(.pri){background:var(--bg)}
+/* ticket comparisons sit on the page background, not the weigh ticket's paper: use page colours */
+.tk-cmp .checks li span{color:var(--ink)}.tk-cmp .checks li{border-top-color:var(--line)}

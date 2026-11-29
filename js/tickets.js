@@ -542,10 +542,10 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
     }
 
     // ---------- CAT Scale locator ----------
-    // Opens catscale.com's locator; with a town and state the search is passed along (and copied, to paste into the
-    // locator's search box if it doesn't pick it up), asking for the 5 nearest scales.
+    // Opens catscale.com's locator; with a town and state it goes straight to the locator's results for that town.
     const LOC_KEY = 'towplanner-catloc', CAT_LOCATOR = 'https://catscale.com/cat-scale-locator/';
-    const catUrl = (town, st) => (town && st ? CAT_LOCATOR + '?' + new URLSearchParams({ address: `${town}, ${st}`, location: `${town}, ${st}`, results: '5', limit: '5' }) : CAT_LOCATOR);
+    // the locator's own search: city and state, "miles=4" (the 5-nearest search the locator's form submits)
+    const catUrl = (town, st) => (town && st ? CAT_LOCATOR + '?' + new URLSearchParams({ postalcode: '', city: town, state: st, miles: '4', unit: 'miles', cmdSearch: '' }) : CAT_LOCATOR);
     const fT = $('#clTown'), fS = $('#clState'), go = $('#clGo'), map = $('#clMap'), msg = $('#clMsg');
     fS.insertAdjacentHTML('beforeend', STATES.map((c) => `<option value="${c}">${c}</option>`).join(''));
     try { const v = JSON.parse(localStorage.getItem(LOC_KEY) || 'null'); if (v) { fT.value = v.town || ''; fS.value = v.st || ''; } } catch (e) {}
@@ -562,8 +562,7 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
     fT.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
     go.addEventListener('click', () => {
       const w = where(); if (!w) { msg.textContent = ''; return; }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(w.q).catch(() => {});
-      msg.textContent = `Opened the CAT Scale locator for ${w.q} (copied, so you can paste it into its search box if it isn't filled in, then choose the 5 nearest).`;
+      msg.textContent = `Opened the CAT Scale locator's results for ${w.q} in a new tab.`;
     });
     syncLoc();
 
