@@ -27,28 +27,32 @@
   }
   const webglOK = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (_) { return false; } };
 
-  // Heights (ft) for the tow vehicle, by category. Typical values: the plan only needs them to look right
-  // and to sit cargo at a believable floor height; weights and ratings never use them.
+  // Heights (ft) for the tow vehicle: the truck's own height, load-floor and bed-depth / interior figures (inches in
+  // the data, editable in the details form); category-typical shapes fill in the parts the data doesn't cover.
   function truckSpec(t, g, api) {
     const nm = String(t.name || t.model || ''), cat = t.cat, box = !!t.box && g.bedLen > 0;
     const encl = api.encl(t) && !box, cabBack = +t.cabb > 0 ? t.cabb / 12 : null;
     const split = box || (!!cabBack && !encl && g.bedLen > 0), com = cat === 'com', uh = /U-Haul/.test(nm);
     const wr = com ? 1.65 : split ? 1.45 : ({ cuv: 1.12, msuv: 1.22, bof: 1.32, van: 1.25, mid: 1.3, half: 1.35, hd: 1.4, drw: 1.4 })[cat] || 1.3;
-    const floor = box ? (uh ? 2.6 : com ? 3.6 : 3.0) : split ? (com ? 3.6 : 3.3) : ({ mid: 2.6, half: 2.9, hd: 3.1, drw: 3.2, cuv: 2.2, msuv: 2.4, bof: 2.7, van: 2.3 })[cat] || 2.8;
+    const floor0 = box ? (uh ? 2.6 : com ? 3.6 : 3.0) : split ? (com ? 3.6 : 3.3) : ({ mid: 2.6, half: 2.9, hd: 3.1, drw: 3.2, cuv: 2.2, msuv: 2.4, bof: 2.7, van: 2.3 })[cat] || 2.8;
     const highRoof = /Transit|Sprinter|ProMaster/.test(nm);
-    const roof = t.coe ? 8.6 : split ? (com ? 8.6 : 7.5) : ({ mid: 5.9, half: 6.4, hd: 6.7, drw: 6.7, cuv: 5.4, msuv: 5.8, bof: 6.3 })[cat] || (highRoof ? 9.1 : 7.2);
-    const hood = com ? 5.4 : split ? 4.7 : ({ cuv: 3.5, msuv: 3.8, bof: 4.2, van: 4.1, mid: 4.0 })[cat] || 4.5;
-    const boxTop = floor + (g.bedLen >= 22 ? 8.4 : g.bedLen >= 14 ? 7.4 : 6.4);
+    const roof0 = t.coe ? 8.6 : split ? (com ? 8.6 : 7.5) : ({ mid: 5.9, half: 6.4, hd: 6.7, drw: 6.7, cuv: 5.4, msuv: 5.8, bof: 6.3 })[cat] || (highRoof ? 9.1 : 7.2);
+    const hood0 = com ? 5.4 : split ? 4.7 : ({ cuv: 3.5, msuv: 3.8, bof: 4.2, van: 4.1, mid: 4.0 })[cat] || 4.5;
+    const floor = +t.floorh > 0 ? t.floorh / 12 : floor0, ht = +t.ht > 0 ? t.ht / 12 : null;
+    // box trucks: the data height is the top of the box; the cab keeps its typical height below it
+    const boxTop = box ? Math.max(ht ?? floor + (g.bedLen >= 22 ? 8.4 : g.bedLen >= 14 ? 7.4 : 6.4), floor + (+t.cargoh > 0 ? t.cargoh / 12 + .25 : 4)) : floor + 6.4;
+    const roof = box ? Math.min(roof0, boxTop - .4) : ht ?? roof0, hood = Math.min(hood0, roof * .7);
     let cabB, cabF;
     if (split) { cabB = cabBack ?? Math.max(1.5, g.bedFront - .35); cabF = t.coe ? g.truckFront + .35 : Math.max(g.truckFront + 2.2, cabB - 4.4); }
     else { cabB = g.bedLen > 0 && !encl ? Math.min(cabBack ?? Infinity, g.bedFront - .25) : g.tail - 1; cabF = cabBack && !encl ? Math.max(.6, cabB - 4.5) : 2.1; }
     if (encl) cabF = Math.min(cabF, highRoof ? .2 : 1.4);
-    return { box, encl, split, com, uh, wr, floor, roof, hood, boxTop, cabB, cabF, wall: cat === 'mid' ? 1.55 : 1.75, hb: split ? g.bodyW / 2 : Math.max(g.bodyW / 2, encl ? 0 : g.bedW / 2 + .25) };
+    return { box, encl, split, com, uh, wr, floor, roof, hood, boxTop, cabB, cabF, wall: +t.cargoh > 0 && !encl && !split ? t.cargoh / 12 : cat === 'mid' ? 1.55 : 1.75, hb: split ? g.bodyW / 2 : Math.max(g.bodyW / 2, encl ? 0 : g.bedW / 2 + .25) };
   }
   function trailerSpec(r, g, api) {
     const env = api.env('trailer'), nm = String(r.name || '');
-    const deck = /dump/i.test(nm) ? 2.5 : r.cat === 'tt' || r.cat === 'fw' ? 2.0 : r.cat === 'boat' ? 2.2 : 1.8;
-    const wallH = env === 'enc' ? (r.cat === 'tt' || r.cat === 'fw' ? 7.8 : r.cat === 'horse' ? 7.2 : g.tw >= 8 ? 7 : 6.5) : api.sideH(r);
+    const deck0 = /dump/i.test(nm) ? 2.5 : r.cat === 'tt' || r.cat === 'fw' ? 2.0 : r.cat === 'boat' ? 2.2 : 1.8;
+    const wall0 = env === 'enc' ? (r.cat === 'tt' || r.cat === 'fw' ? 7.8 : r.cat === 'horse' ? 7.2 : g.tw >= 8 ? 7 : 6.5) : api.sideH(r);
+    const deck = +r.dh > 0 ? r.dh / 12 : deck0, wallH = r.ih != null && r.ih !== '' && (+r.ih > 0 || env !== 'enc') ? +r.ih / 12 : wall0;
     return { env, deck, wallH, wr: r.axcap >= 6000 ? 1.25 : 1.1, ball: 1.7 };
   }
 
@@ -432,7 +436,7 @@
     function update() {
       if (!ready) return;
       const { S, c } = api.state(), t = S.truck, r = S.trailer, g = c.g;
-      const key = JSON.stringify([t.cat, t.name, t.model, t.wb, t.oh, t.bed, t.bedw, t.wellw, t.bodyw, t.cabb, t.coe, t.box, t.drw, r.id, r.name, r.type, r.cat, r.len, r.wid, r.tng, r.axp, r.axles, r.axcap, g.x0, g.x1, g.y0, g.y1, api.env('trailer'), api.env('bed')]);
+      const key = JSON.stringify([t.cat, t.name, t.model, t.wb, t.oh, t.bed, t.bedw, t.wellw, t.bodyw, t.cabb, t.coe, t.box, t.drw, t.ht, t.floorh, t.cargoh, r.dh, r.ih, r.id, r.name, r.type, r.cat, r.len, r.wid, r.tng, r.axp, r.axles, r.axcap, g.x0, g.x1, g.y0, g.y1, api.env('trailer'), api.env('bed')]);
       if (key !== rigKey) {
         const first = !rigKey; rigKey = key; buildRig(c);
         for (const [, o] of meshes) { itemsG.remove(o); dispose(o); } meshes.clear();

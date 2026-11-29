@@ -51,6 +51,9 @@ CREATE TABLE trucks (
   body_width_in REAL NOT NULL DEFAULT 0,  -- body or cab width without mirrors (drawing scale)
   cab_back_in   REAL,                     -- front axle to back of cab (box trucks and chassis cabs)
   cab_over      INTEGER NOT NULL DEFAULT 0 CHECK (cab_over IN (0,1)),  -- cab sits over the engine (no hood)
+  height_in     REAL NOT NULL DEFAULT 0,  -- overall unladen height (top of the box on box trucks)
+  floor_in      REAL NOT NULL DEFAULT 0,  -- load floor above the ground (bed, cargo floor, box or flatbed deck)
+  cargo_h_in    REAL NOT NULL DEFAULT 0,  -- bed depth (pickups), cargo / box interior height; 0 = open flatbed
   gvwr_class  TEXT NOT NULL,        -- FHWA class: 1, 2a, 2b, 3 ... 8
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
@@ -60,7 +63,7 @@ CREATE INDEX trucks_category ON trucks(category);
 -- Which figures on a truck are estimates rather than published specs.
 CREATE TABLE truck_estimated_fields (
   truck_id TEXT NOT NULL REFERENCES trucks(id) ON DELETE CASCADE,
-  field    TEXT NOT NULL CHECK (field IN ('curb','gvwr','gcwr','tow','fw','tw','fawr','rawr','wb','bed','oh','fp','bedw','wellw')),
+  field    TEXT NOT NULL CHECK (field IN ('curb','gvwr','gcwr','tow','fw','tw','fawr','rawr','wb','bed','oh','fp','bedw','wellw','ht','floorh','cargoh')),
   PRIMARY KEY (truck_id, field)
 );
 
@@ -87,6 +90,8 @@ CREATE TABLE trailers (
   tongue_ft   REAL NOT NULL,        -- coupler to front of box (negative = fifth-wheel overhang)
   axle_pos_ft REAL NOT NULL,        -- front of box to axle center
   empty_tongue_pct REAL NOT NULL,   -- empty trailer weight carried on the tongue, %
+  deck_h_in   REAL NOT NULL DEFAULT 0,  -- deck / floor above the ground
+  interior_h_in REAL NOT NULL DEFAULT 0, -- enclosed interior height, or side height of an open trailer; 0 = flat deck
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
 );

@@ -43,7 +43,13 @@ const noTr=(r=S.trailer)=>!r||r.type==='none';
 const byId=id=>TDB.find(t=>t.id===id),trById=id=>id==='none'?NONE:TR.find(t=>t.id===id)||MY.find(t=>t.id===id);
 // Bed / cargo widths (in): class-typical fallbacks for custom trucks and plans saved before widths existed
 const DIMDEF={cuv:[48,40,73],msuv:[50,42,77.5],bof:[52,48,80.5],mid:[57.8,44,74.5],half:[66,50.6,80],hd:[69,50.9,80],drw:[69,50.9,80],van:[70,53,80.5],com:[94,94,80]};
+// Heights (in): [overall, load floor, bed depth / cargo interior] class-typical fallbacks for custom trucks and older plans
+const HTDEF={cuv:[66.5,29,31],msuv:[69.5,30,33],bof:[75,31.5,37],mid:[71,32,19.5],half:[76.5,34.5,21],hd:[80,38,21],drw:[80,38,21],van:[100,28,72],com:[88,41,0]};
+// Trailer heights (in): [deck above the ground, interior height (enclosed) or side height (open), roof / structure above that]
+function trHtDef(r){const n=r.name||'',c=r.cat;return /dump/i.test(n)?[32,24,0]:/landscape|high.?side/i.test(n)?[22,24,0]:c==='enc'?[20,72,8]:c==='util'?[19,14,0]:c==='car'?[22,0,0]:c==='tt'?[30,78,24]:c==='fw'?[34,84,36]:c==='gn'?[36,0,0]:c==='horse'?[18,84,8]:c==='boat'?[22,0,0]:[20,0,0]}
+function fillTr(r,id){if(!r||noTr(r))return r;const L=id&&TR.find(x=>x.id===id),d=trHtDef(r);if(!(+r.dh>0))r.dh=L&&L.dh>0?L.dh:d[0];if(r.ih==null||r.ih==='')r.ih=L?L.ih:d[1];return r}
 function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
+ {const h=t.box?[132,40,84]:HTDEF[t.cat]||[76,34,21];['ht','floorh','cargoh'].forEach((k,i)=>{if(k==='cargoh'?t[k]==null||t[k]==='':!(+t[k]>0))t[k]=L&&(k==='cargoh'?L[k]!=null:L[k]>0)?L[k]:h[i]})}
  ['bedw','wellw','bodyw'].forEach((k,i)=>{if(!(+t[k]>0))t[k]=L&&L[k]>0?L[k]:t.box&&i<2?92:d[i]});
  if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
@@ -52,7 +58,7 @@ const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 if(!S||!S.truck||!S.items)S=sample();else uid=Math.max(0,...S.items.map(i=>i.id))+1;
-fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};
+fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};else fillTr(S.trailer,S.trailerP);MY.forEach(t=>fillTr(t));
 if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')S.find.cat='suvs';
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
 const save=()=>{try{TowDB.user.savePlan(S)}catch(e){console.error(e)}};
@@ -111,13 +117,31 @@ function bedChecks(c){const g=c.g,t=c.t,L=[],area=ENCL.has(t.cat)?'cargo area':t
   if(g.wellW<g.bedW-.05&&Math.abs(it.y)+it.W/2>g.wellW/2+.02&&X+it.L/2>g.wellX[0]&&X-it.L/2<g.wellX[1])
    L.push(['warn',`${it.name} sits on a wheel well, so it won't lie flat. The ${area} is ${inch(g.wellW)} wide between the wells (${inch(g.bedW)} wall to wall).`,'load'])}
  return L}
+// ---------- heights ----------
+const LEGAL_H=162;// 13 ft 6 in: the height limit in most states (about 14 ft in some western states)
+const hIn=v=>fi((+v||0)/12);
+const encArea=t=>ENCL.has(t.cat)||!!t.box;
+function baseIn(it,c){const t=c.t;return it.zone==='trailer'?+c.r.dh||0:it.zone==='bed'?+t.floorh||0:0}
+// tallest point of the rig (in) and what it is
+function rigHeight(c){const t=c.t,r=c.r;let h=+t.ht||0,what=t.box?'box':'cab';
+ if(!c.none){const d=trHtDef(r),top=(+r.dh||0)+(+r.ih||0)+(+r.ih>0?d[2]:0);if(top>h){h=top;what='trailer'}}
+ for(const it of (c.items||S.items)){if(it.zone==='stage'||(it.zone==='bed'&&encArea(t)))continue;const top=baseIn(it,c)+itemH(it)*12;if(top>h+.5){h=top;what=it.name}}
+ return{h,what}}
+function heightChecks(c){const t=c.t,r=c.r,L=[],guess=it=>+it.H>0?'':' (estimated height: set the real one in the item\'s details)';
+ for(const it of (c.items||S.items)){const H=itemH(it)*12;
+  if(it.zone==='bed'&&encArea(t)&&+t.cargoh>0&&H>+t.cargoh+.5)L.push(['warn',`${it.name} is about ${hIn(H)} tall, but the ${t.box?'box':'cargo area'} is only ${hIn(t.cargoh)} high inside${guess(it)}.`,'load']);
+  if(it.zone==='trailer'&&!c.none&&envOf('trailer',t,r)==='enc'&&+r.ih>0&&H>+r.ih+.5)L.push(['warn',`${it.name} is about ${hIn(H)} tall, but the trailer is only ${hIn(r.ih)} high inside${guess(it)}.`,'load'])}
+ const R=rigHeight(c),at=R.what==='trailer'?'the trailer':R.what==='cab'||R.what==='box'?'the truck '+R.what:R.what;
+ if(R.h>LEGAL_H)L.push(['bad',`The rig is about ${hIn(R.h)} tall at ${at}: over 13'6", the legal height limit in most states. That needs an oversize permit; lower or reposition the load.`,'load']);
+ else if(R.h>LEGAL_H-12)L.push(['warn',`The rig is about ${hIn(R.h)} tall at ${at}, within a foot of the common 13'6" limit. Watch for low bridges, overpasses, fuel-station canopies and drive-throughs.`,'load']);
+ return L}
 function checks(c){
  const t=c.t,r=c.r,[lo,hi]=range(r),L=[];
  if(c.none){// truck only: no tongue, trailer, hitch or combination checks
   if(c.pay>c.payCap)L.push(['bad',`Truck payload exceeded by ${fmt(c.pay-c.payCap)} lb (people and cargo all count).`,'rating']);
   if(c.F>t.fawr)L.push(['bad','Front axle is over its rating.','rating']);
   if(c.R>t.rawr)L.push(['bad',`Rear axle is ${fmt(c.R-t.rawr)} lb over its rating.`,'rating']);
-  L.push(...bedChecks(c));
+  L.push(...bedChecks(c),...heightChecks(c));
   if(t.gvwr>26000)L.push(['info','Truck GVWR is over 26,000 lb (Class 7+): a Class B CDL is required to drive it commercially.','license']);
   else if(t.gvwr>10000)L.push(['info','For business use across state lines, a vehicle rated over 10,000 lb needs a USDOT number and a DOT medical card.','license']);
   return L}
@@ -138,7 +162,7 @@ function checks(c){
  if(r.brakes==='none'&&c.G>3000)L.push(['bad','No trailer brakes: most states require brakes above 3,000 lb.','equip']);
  else if(r.brakes==='none'&&c.G>=1500)L.push(['warn',isRV(r)?'No trailer brakes: CA, ID, NH and NV require brakes on travel trailers of 1,500 lb or more.':'No trailer brakes: Idaho and Nevada require brakes from 1,500 lb, and New Hampshire when the trailer is heavy for the truck.','equip']);
  if(c.big.length)L.push(['warn',`${c.big.join(', ')} is larger than the trailer deck.`,'load']);
- L.push(...bedChecks(c));
+ L.push(...bedChecks(c),...heightChecks(c));
  if(t.gvwr>26000)L.push(['info','Truck GVWR is over 26,000 lb (Class 7+): a Class B CDL is required to drive it commercially.','license']);
  if(r.gvwr>10000&&(t.gvwr+r.gvwr>26000||c.GCW>26000))L.push(['info','Combination over 26,000 lb with a trailer rated over 10,000 lb: Class A CDL for commercial use; CA, TX and some other states also require a non-commercial Class A for personal use.','license']);
  else if(t.gvwr+r.gvwr>10000)L.push(['info','For business use across state lines, a combination rated over 10,000 lb needs a USDOT number and a DOT medical card.','license']);
@@ -340,20 +364,20 @@ function renderTicket(c){
  $('#tkType').textContent=c.none?'Truck only':r.type==='bp'?(S.wdh.on?'Bumper pull · WDH':'Bumper pull'):r.type==='fw'?'Fifth wheel':'Gooseneck';
  const col={ok:'#3fb37f',warn:'#f2b25c',bad:'#e0675e'};
  $('#rows').innerHTML=rowsFor(c).map(([n,v,cap,cl,wa])=>{const s=status(v,cap,wa);return`<div class="row"><span>${n} ${iBtn(n)}</span><b class="${s}">${fmt(v)} <span style="color:#5d656b;font-weight:400">/ ${fmt(cap)}</span></b><div class="bar"><div style="width:${clamp(v/cap*100,0,100)}%;background:${col[s]}"></div></div>${iTxt(n)}</div>`}).join('')+
- `<div class="row"><small>${iBtn('notes')} ${c.g.conv?`The tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; the WDH puts back ${fmt(c.unloaded-c.frontLoss)} lb (${S.wdh.f}%)`:''}. `:''}${c.none?'':`Side to side: ${sideTxt(c)}. `}${ENCL.has(c.t.cat)||c.t.box?'Cargo area':'Bed'} cargo ${fmt(c.cargoB)} lb (${fi(c.g.bedLen)} × ${Math.round(c.g.bedW*12)}" floor${c.g.wellW<c.g.bedW-.05?`, ${Math.round(c.g.wellW*12)}" between wheel wells`:''}).</small>${iTxt('notes')}</div>`;
+ `<div class="row"><small>${iBtn('notes')} ${c.g.conv?`The tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; the WDH puts back ${fmt(c.unloaded-c.frontLoss)} lb (${S.wdh.f}%)`:''}. `:''}${c.none?'':`Side to side: ${sideTxt(c)}. `}${ENCL.has(c.t.cat)||c.t.box?'Cargo area':'Bed'} cargo ${fmt(c.cargoB)} lb (${fi(c.g.bedLen)} × ${Math.round(c.g.bedW*12)}" floor${c.g.wellW<c.g.bedW-.05?`, ${Math.round(c.g.wellW*12)}" between wheel wells`:''}). Overall height about ${(()=>{const R=rigHeight(c);return hIn(R.h)+(R.what==='cab'||R.what==='box'?'':R.what==='trailer'?' at the trailer':' at '+esc(R.what))})()}.</small>${iTxt('notes')}</div>`;
  const L=checks(c);
  $('#checks').innerHTML=L.length?L.map(([s,m])=>`<li class="${s}"><span>${esc(m)}</span></li>`).join(''):`<li class="ok"><span>${c.none?'Every truck rating is within limits.':'Every rating is within limits and tongue weight is in range.'}</span></li>`;
 }
 
 // ---------- pickers & forms ----------
-const FT=[['curb','Curb weight','lb'],['gvwr','GVWR','lb'],['gcwr','GCWR','lb'],['tow','Max conventional tow','lb'],['fw','Fifth-wheel / gooseneck tow (0 if none)','lb'],['fawr','Front axle rating (FAWR)','lb'],['rawr','Rear axle rating (RAWR)','lb'],['tw','Hitch / receiver max tongue','lb'],['wb','Wheelbase','in'],['oh','Rear axle to hitch ball','in'],['fp','Curb weight on front axle','%'],['bed','Bed / cargo length','ft'],['bedw','Bed / cargo width, wall to wall','in'],['wellw','Width between wheel wells','in','same as the width on a flat floor'],['bodyw','Body / cab width (no mirrors)','in'],['cabb','Front axle to back of cab','in','box trucks and chassis cabs; 0 = automatic']];
-const FR=[['len','Deck / box length','ft'],['wid','Deck width','ft'],['tng','Coupler to front of box','ft','negative for fifth-wheel overhang'],['axp','Front of box to axle center','ft'],['axles','Number of axles',''],['axcap','Rating per axle','lb'],['dry','Empty (dry) weight','lb'],['gvwr','Trailer GVWR','lb'],['ep','Empty tongue / pin weight','%']];
+const FT=[['curb','Curb weight','lb'],['gvwr','GVWR','lb'],['gcwr','GCWR','lb'],['tow','Max conventional tow','lb'],['fw','Fifth-wheel / gooseneck tow (0 if none)','lb'],['fawr','Front axle rating (FAWR)','lb'],['rawr','Rear axle rating (RAWR)','lb'],['tw','Hitch / receiver max tongue','lb'],['wb','Wheelbase','in'],['oh','Rear axle to hitch ball','in'],['fp','Curb weight on front axle','%'],['bed','Bed / cargo length','ft'],['bedw','Bed / cargo width, wall to wall','in'],['wellw','Width between wheel wells','in','same as the width on a flat floor'],['bodyw','Body / cab width (no mirrors)','in'],['cabb','Front axle to back of cab','in','box trucks and chassis cabs; 0 = automatic'],['ht','Overall height (unladen)','in','top of the box on box trucks'],['floorh','Load floor height above ground','in','bed floor, cargo floor or deck'],['cargoh','Bed depth / cargo or box interior height','in','0 = open flatbed']];
+const FR=[['len','Deck / box length','ft'],['wid','Deck width','ft'],['tng','Coupler to front of box','ft','negative for fifth-wheel overhang'],['axp','Front of box to axle center','ft'],['axles','Number of axles',''],['axcap','Rating per axle','lb'],['dry','Empty (dry) weight','lb'],['gvwr','Trailer GVWR','lb'],['ep','Empty tongue / pin weight','%'],['dh','Deck / floor height above ground','in'],['ih','Interior height (enclosed) or side height (open)','in','0 = flat deck']];
 function fld(id,l,u,v,extra,est){return`<label for="${id}">${esc(l)}${u?` <small>(${u})</small>`:''}${est?' <span class="est">est.</span>':''}${extra?`<br><small>${esc(extra)}</small>`:''}<input id="${id}" type="number" step="any" value="${v??0}"></label>`}
 function buildForms(){setTimeout(renderMy);
  const t=S.truck,r=S.trailer,est=new Set(t.est||[]);
  $('#fTruck').innerHTML=FT.filter(([k])=>k!=='cabb'||t.box||t.cat==='com'||+t.cabb>0).map(([k,l,u,x])=>fld('t-'+k,l,u,t[k],x,est.has(k))).join('')+`<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="t-drw" ${t.drw?'checked':''}>Dual rear wheels</label>`;
  if(noTr(r)){$('#fTrailer').innerHTML=`<p class="hint" style="grid-column:1/-1;margin:0">No trailer selected, so the truck is planned on its own: tongue weight, trailer ratings, hitch, brake laws and trailer rentals are switched off. Pick a trailer in the Trailer menu at the top (or one of your saved trailers below) to tow one.</p>`}else{
- $('#fTrailer').innerHTML=`<label>Type<select id="r-type"><option value="bp">Bumper pull</option><option value="fw">Fifth wheel</option><option value="gn">Gooseneck</option></select></label><label>Brakes<select id="r-brakes"><option value="none">None</option><option value="electric">Electric</option><option value="surge">Surge (hydraulic)</option><option value="eoh">Electric-over-hydraulic</option></select></label>`+FR.map(([k,l,u,x])=>fld('r-'+k,l,u,r[k],x,(r.src==='typical'||r.src==='maker')&&['tng','axp','ep'].concat(r.src==='typical'?['dry']:[]).includes(k))).join('');
+ $('#fTrailer').innerHTML=`<label>Type<select id="r-type"><option value="bp">Bumper pull</option><option value="fw">Fifth wheel</option><option value="gn">Gooseneck</option></select></label><label>Brakes<select id="r-brakes"><option value="none">None</option><option value="electric">Electric</option><option value="surge">Surge (hydraulic)</option><option value="eoh">Electric-over-hydraulic</option></select></label>`+FR.map(([k,l,u,x])=>fld('r-'+k,l,u,r[k],x,((r.src==='typical'||r.src==='maker')&&['tng','axp','ep'].concat(r.src==='typical'?['dry']:[]).includes(k)||['typical','maker','rental'].includes(r.src)&&(k==='dh'||k==='ih')))).join('');
  $('#r-type').value=r.type;$('#r-brakes').value=r.brakes}
  $('#fCab').innerHTML=fld('c-n','People (incl. driver)','',S.cab.n)+fld('c-avg','Average person weight','lb',S.cab.avg)+fld('c-cargo','Cargo inside the cab','lb',S.cab.cargo)+(noTr(r)?`<p class="hint" style="grid-column:1/-1;margin:0">Hitch hardware and weight distribution apply only when towing.</p>`:fld('c-hw','Hitch hardware weight','lb',S.hw)+`<label class="chk" style="color:var(--ink)"><input type="checkbox" id="c-wdh" ${S.wdh.on?'checked':''}>Weight-distribution hitch</label>`+fld('c-f','WDH front-axle restore','%',S.wdh.f));
  const custT=()=>{if(S.truckP!=='custom'){S.truckP='custom';S.truck.name=(S.truck.name||'Truck')+' (edited)';S.truck.src='custom';truckOpts($('#tSearch').value)}};
@@ -383,7 +407,7 @@ function setTrailer(id){
  const t=trById(id);if(!t){trailerOpts();return}useTrailer({...t},id)}
 function useTrailer(t,id){const was=S.trailerP;
  if(id==='none'&&was!=='none')S.trailerPrev={P:was,trailer:{...S.trailer}};// remembered so an edited custom trailer can come back
- S.trailer=t;S.trailerP=id;
+ fillTr(t,id);S.trailer=t;S.trailerP=id;
  if(id==='none'){const g=geo();let x=g.x0+1;for(const it of S.items)if(it.zone==='trailer'){place(it,x+it.L/2,10.6,g);x+=it.L+.4}unoverlap();if(sel!=null&&!S.items.some(i=>i.id===sel))sel=null}
  normalize();save();buildForms();trailerOpts();trailerUI();render();truckInfo();renderChecklist();if($('#rOut').innerHTML)renderRoute()}
 // switch trailer-only controls on or off
@@ -412,7 +436,8 @@ $('#copy').onclick=e=>copyText(summaryText(compute()),e.target,'Copy summary');
 function findTrucks(){const out=$('#fTruckOut');if(!S.find.truck){out.innerHTML='';return}
  const r=S.trailer,cat=S.find.cat,need5=r.type!=='bp';
  let L=TDB.filter(t=>cat==='all'?true:cat==='pickup'?['mid','half','hd','drw'].includes(t.cat):cat==='suvs'?ENCL.has(t.cat)&&t.cat!=='van':cat==='personal'?t.gvwr<=14000&&t.cat!=='com':t.cat===cat).filter(t=>!need5||canFifth(t));
- const res=L.map(t=>{const c=compute({truck:t});const bad=checks(c).filter(x=>x[0]==='bad'&&x[2]==='rating');return{t,c,u:util(c),pass:!bad.length,why:bad[0]?.[1]}});
+ const tallB=Math.max(0,...S.items.filter(i=>i.zone==='bed').map(i=>itemH(i)*12));
+ const res=L.map(t=>{const c=compute({truck:t});const bad=checks(c).filter(x=>x[0]==='bad'&&x[2]==='rating');if(encArea(t)&&+t.cargoh>0&&tallB>+t.cargoh+.5)bad.push(['bad',`Bed cargo is too tall for its ${hIn(t.cargoh)} cargo area.`,'rating']);return{t,c,u:util(c),pass:!bad.length,why:bad[0]?.[1]}});
  const pass=res.filter(x=>x.pass).sort((a,b)=>{const ta=a.u<=.8?0:a.u<=.92?1:2,tb=b.u<=.8?0:b.u<=.92?1:2;return ta-tb||(ta===0?a.t.gvwr-b.t.gvwr:a.u-b.u)});
  const show=pass.slice(0,6);
  out.innerHTML=`<p class="hint" style="margin:0">${pass.length} of ${res.length} vehicles carry this load (${noTr()?'no trailer':fmt(compute().G)+' lb trailer'}, ${fmt(S.cab.n)} aboard, ${fmt(compute().cargoB)} lb in the bed).</p>`+
@@ -429,6 +454,7 @@ function findTrailers(){const out=$('#fTrailerOut');if(!S.find.trailer){out.inne
  for(const r of L){const items=cargo.map(i=>({...i}));
   const each=items.every(i=>Math.max(i.L,i.W)<=r.len&&Math.min(i.L,i.W)<=r.wid);
   if(!each||area>r.len*r.wid*.92||r.dry+W>r.gvwr){continue}
+  if(envOf('trailer',t,r)==='enc'&&+r.ih>0&&items.some(i=>itemH(i)*12>r.ih+.5))continue;// too tall to stand inside
   if(!pack(items,t,r))continue;balanceList(items,t,r);
   const all=items.concat(others.map(i=>({...i})));const c=compute({trailer:r,items:all});
   const bad=checks(c).filter(x=>x[0]==='bad'&&(x[2]==='rating'||/brakes/.test(x[1])));res.push({r,c,u:util(c),pass:!bad.length,why:bad[0]?.[1],items})}
@@ -595,7 +621,7 @@ function rigKind(it){const k=S.rig.k[it.id];if(k&&KINDS[k])return k;if(it.pile)r
  if(/utv|atv|side-by-side|mower|\bcar\b|suv|pickup|motorcycle|dirt bike|golf|boat|jeep|sedan|snowmobile|vehicle|jet ski|pwc/i.test(it.name))return'veh';return'cargo'}
 function envOf(zone,t=S.truck,r=S.trailer){if(zone==='bed')return ENCL.has(t.cat)||t.box?'enc':'open';if(noTr(r))return'';
  return['enc','tt','fw','horse'].includes(r.cat)||/enclosed|cargo trailer|livestock|stock/i.test(r.name)?'enc':'open'}
-function sideH(r=S.trailer){if(envOf('trailer')==='enc')return 6;if(/dump/i.test(r.name))return 2;if(/landscape|high.?side/i.test(r.name))return 2;return r.cat==='util'?1.25:0}
+function sideH(r=S.trailer){if(envOf('trailer')==='enc')return +r.ih>0?r.ih/12:6;if(r.ih!=null&&r.ih!=='')return(+r.ih||0)/12;if(/dump/i.test(r.name))return 2;if(/landscape|high.?side/i.test(r.name))return 2;return r.cat==='util'?1.25:0}
 const deckOf=(it,g)=>it.zone==='trailer'?{F:g.boxFront,E:g.boxEnd,h:g.tw/2}:{F:g.bedFront,E:g.bedFront+g.bedLen,h:g.bedW/2};
 function effWll(k){const s=STR[k];let w=S.rig.unm&&!isChain(k)?s[3]:s[1];const a=+S.rig.anc;if(a>0)w=Math.min(w,a);return w}
 function rigFor(it,g){
@@ -633,7 +659,7 @@ function rigLayer(g,vert){if(!S.rig.show)return'';let s='';const R=rigAll();
   for(const[a,b]of r.anchors)s+=`<rect x="${a-.18}" y="${b-.18}" width=".36" height=".36" fill="${col}" stroke="#14181b" stroke-width=".05"/>`}
  return s}
 function tarpFor(zone,piles){const t=S.truck,r=S.trailer,g=geo(),env=envOf(zone);if(env==='enc')return null;
- const len=zone==='trailer'?r.len:g.bedLen,wid=zone==='trailer'?r.wid:g.bedW,sh=zone==='trailer'?sideH(r):1.7,dep=Math.max(...piles.map(p=>p.it.pile.depth||1));
+ const len=zone==='trailer'?r.len:g.bedLen,wid=zone==='trailer'?r.wid:g.bedW,sh=zone==='trailer'?sideH(r):(+t.cargoh>0?t.cargoh/12:1.7),dep=Math.max(...piles.map(p=>p.it.pile.depth||1));
  const mound=Math.max(0,dep-sh),need=[len+2*(Math.min(sh,1.5)+.5)+mound,wid+2*(Math.min(sh,1.5)+.5)+mound*2].map(v=>Math.ceil(v));
  const SZ=[[6,8],[8,10],[10,12],[10,16],[12,16],[12,20],[16,20],[16,24],[20,30],[24,36],[30,40]],[a,b]=need.sort((x,y)=>x-y),pick=SZ.find(([x,y])=>x>=a+.5&&y>=b+.5)||SZ[SZ.length-1];
  const names=piles.map(p=>MATS[p.it.pile.m][0]),fine=names.some(n=>/loam|soil|fill|compost|sand|dust|screen|mulch|chip/i.test(n));
@@ -753,13 +779,13 @@ async function buildPdf(){
  if(mt.notes){para('Notes: '+mt.notes,10)}
  head('Tow vehicle');para(`${t.name||'Custom truck'}${t.drw?' (dual rear wheels)':''} - GVWR Class ${vclass(t.gvwr)}`,11,true);
  para(`Data source: ${({chart:'manufacturer towing chart',spec:'published spec listing',approx:'approximate, class-typical values',custom:'entered or edited by user'})[t.src||'custom']}${t.est&&t.est.length?'; estimated: '+t.est.map(k=>((FT.find(f=>f[0]===k)||[,k])[1]).toLowerCase()).join(', '):''}. Verify against the door-jamb label.`,9,false,[93,101,107]);
- table(['Rating','Value'],[['Curb weight',fmt(t.curb)+' lb'],['GVWR',fmt(t.gvwr)+' lb'],['GCWR',fmt(t.gcwr)+' lb'],['Conventional tow rating',fmt(t.tow)+' lb'],['Fifth-wheel / gooseneck rating',t.fw?fmt(t.fw)+' lb':'n/a'],['Axle ratings front / rear',fmt(t.fawr)+' / '+fmt(t.rawr)+' lb'],['Hitch max tongue',fmt(t.tw)+' lb'],['Wheelbase',t.wb+' in'],[ENCL.has(t.cat)||t.box?'Cargo area':'Bed',`${fi(c.g.bedLen).replace('−','-')} long x ${Math.round(+t.bedw||0)} in wide${+t.wellw&&+t.wellw<+t.bedw-.5?`, ${Math.round(+t.wellw)} in between wheel wells`:''}`],['People aboard / cab cargo',S.cab.n+' at '+fmt(S.cab.avg)+' lb avg / '+fmt(S.cab.cargo)+' lb'],['Weight-distribution hitch',c.none?'n/a (no trailer)':r.type==='bp'?(S.wdh.on?`Yes, ${S.wdh.f}% front restore`:'No'):'n/a']],[220,CW-220]);
+ table(['Rating','Value'],[['Curb weight',fmt(t.curb)+' lb'],['GVWR',fmt(t.gvwr)+' lb'],['GCWR',fmt(t.gcwr)+' lb'],['Conventional tow rating',fmt(t.tow)+' lb'],['Fifth-wheel / gooseneck rating',t.fw?fmt(t.fw)+' lb':'n/a'],['Axle ratings front / rear',fmt(t.fawr)+' / '+fmt(t.rawr)+' lb'],['Hitch max tongue',fmt(t.tw)+' lb'],['Wheelbase',t.wb+' in'],[ENCL.has(t.cat)||t.box?'Cargo area':'Bed',`${fi(c.g.bedLen).replace('−','-')} long x ${Math.round(+t.bedw||0)} in wide${+t.wellw&&+t.wellw<+t.bedw-.5?`, ${Math.round(+t.wellw)} in between wheel wells`:''}`],['Height / load floor',`${fi(t.ht/12)} overall, floor ${fi(t.floorh/12)} off the ground${+t.cargoh>0?`, ${encArea(t)?'interior':'bed depth'} ${fi(t.cargoh/12)}`:''}`],['Overall rig height',(()=>{const R=rigHeight(c);return fi(R.h/12)+(R.h>LEGAL_H?' (over 13\'6")':'')})()],['People aboard / cab cargo',S.cab.n+' at '+fmt(S.cab.avg)+' lb avg / '+fmt(S.cab.cargo)+' lb'],['Weight-distribution hitch',c.none?'n/a (no trailer)':r.type==='bp'?(S.wdh.on?`Yes, ${S.wdh.f}% front restore`:'No'):'n/a']],[220,CW-220]);
  head('Trailer');if(c.none)para('No trailer: this report covers the truck on its own.',10);else{para(`${r.name||'Custom trailer'} (${r.type==='bp'?'bumper pull':r.type==='fw'?'fifth wheel':'gooseneck'})`,11,true);
- table(['Spec','Value'],[['Deck',`${r.len} x ${r.wid} ft`],['Empty weight',fmt(r.dry)+' lb'],['GVWR',fmt(r.gvwr)+' lb'],['Axles',`${r.axles} x ${fmt(r.axcap)} lb`],['Brakes',({none:'none',electric:'electric',surge:'surge (hydraulic)',eoh:'electric-over-hydraulic'})[r.brakes]],['Data source',({rental:'U-Haul published spec',typical:'typical for this size',maker:'maker spec for one model',mine:'user saved trailer'})[r.src]||'entered by user']],[220,CW-220])}
+ table(['Spec','Value'],[['Deck',`${r.len} x ${r.wid} ft`],['Empty weight',fmt(r.dry)+' lb'],['GVWR',fmt(r.gvwr)+' lb'],['Axles',`${r.axles} x ${fmt(r.axcap)} lb`],['Deck height / '+(envOf('trailer',t,r)==='enc'?'interior':'sides'),`${fi((+r.dh||0)/12)} / ${+r.ih>0?fi(r.ih/12):'none (flat deck)'}`],['Brakes',({none:'none',electric:'electric',surge:'surge (hydraulic)',eoh:'electric-over-hydraulic'})[r.brakes]],['Data source',({rental:'U-Haul published spec',typical:'typical for this size',maker:'maker spec for one model',mine:'user saved trailer'})[r.src]||'entered by user']],[220,CW-220])}
  head('Load');const ld=S.items.filter(i=>i.zone!=='stage');
  para('Positions are measured from the front wall and the right-hand (passenger) side of the trailer deck or truck bed. Edge = nearest edge of the item; center = middle of the item.',8.5,false,[93,101,107]);
  const fx=v=>fi(v).replace('−','-');
- table(['Item','Where','Weight','Front edge','Center fr. front','Right edge','Center fr. right'],ld.length?ld.map(i=>{const d=dimsOf(i,c.g);return[i.name+(i.pile?` (${i.pile.yd} yd)`:''),i.zone==='trailer'?'Trailer':'Bed',fmt(i.w)+' lb',fx(d.fE),fx(d.fC),fx(d.rE),fx(d.rC)]}).concat([['Total cargo','',fmt(c.cargoT+c.cargoB)+' lb','','','','']]):[['No cargo loaded','','','','','','']],[CW-370,48,64,-60,-68,-60,-70]);
+ table(['Item','Where','Weight','Front edge','Center fr. front','Right edge','Center fr. right'],ld.length?ld.map(i=>{const d=dimsOf(i,c.g);return[i.name+(i.pile?` (${i.pile.yd} yd)`:'')+`, ${fi(itemH(i)).replace('−','-')} tall`,i.zone==='trailer'?'Trailer':'Bed',fmt(i.w)+' lb',fx(d.fE),fx(d.fC),fx(d.rE),fx(d.rC)]}).concat([['Total cargo','',fmt(c.cargoT+c.cargoB)+' lb','','','','']]):[['No cargo loaded','','','','','','']],[CW-370,48,64,-60,-68,-60,-70]);
  if(S.pdf.plan){const im=await planPng(c);if(im){const ih=(CW-8)*im.h/im.w;need(ih+28);doc.addImage(im.data,'JPEG',M+4,y+4,CW-8,ih);doc.setDrawColor(150,156,161);doc.setLineWidth(.75);doc.rect(M,y,CW,ih+8);y+=ih+22;para(c.none?'Plan view: blue = bed or cargo-area cargo; darker blocks in the bed are the wheel wells.':'Plan view: yellow = trailer cargo, blue = bed cargo, green band = target trailer center of gravity, marker = current CG.',8.5,false,[93,101,107])}}
  head('Weights against ratings');
  const scol={ok:[14,122,79],warn:[166,86,0],bad:[195,50,42]};
@@ -814,7 +840,7 @@ $('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;CHE
  copyText(txt,e.target,'Copy report as text')};
 
 function renderLoadSheet(){const g=geo(),L=S.items.filter(i=>i.zone!=='stage').map(i=>[i,dimsOf(i,g)]).sort((a,b)=>(a[0].zone>b[0].zone?-1:a[0].zone<b[0].zone?1:0)||a[1].fE-b[1].fE);
- $('#loadSheet').innerHTML=`<thead><tr><th>Item</th><th>Where</th><th>Weight</th><th>Front edge</th><th>Front to center</th><th>Right edge</th><th>Right to center</th></tr></thead><tbody>`+(L.length?L.map(([i,d])=>`<tr><td>${esc(i.name)}</td><td>${i.zone==='trailer'?'Trailer':'Bed'}</td><td class="n">${fmt(i.w)} lb</td><td class="n">${fi(d.fE)}</td><td class="n">${fi(d.fC)}</td><td class="n">${fi(d.rE)}</td><td class="n">${fi(d.rC)}</td></tr>`).join(''):'<tr><td>No cargo loaded</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>')+'</tbody>'}
+ $('#loadSheet').innerHTML=`<thead><tr><th>Item</th><th>Where</th><th>Weight</th><th>Height</th><th>Front edge</th><th>Front to center</th><th>Right edge</th><th>Right to center</th></tr></thead><tbody>`+(L.length?L.map(([i,d])=>`<tr><td>${esc(i.name)}</td><td>${i.zone==='trailer'?'Trailer':'Bed'}</td><td class="n">${fmt(i.w)} lb</td><td class="n">${fi(itemH(i))}${+i.H>0||i.pile?'':' <small>est.</small>'}</td><td class="n">${fi(d.fE)}</td><td class="n">${fi(d.fC)}</td><td class="n">${fi(d.rE)}</td><td class="n">${fi(d.rC)}</td></tr>`).join(''):'<tr><td>No cargo loaded</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>')+'</tbody>'}
 // ---------- bulk loads ----------
 $('#bMat').innerHTML=MATS.map((m,i)=>`<option value="${i}">${esc(m[0])} · ~${fmt(m[2])} lb/yd³</option>`).join('');
 function bulkItem(zone,yd){const B=S.bulk,dens=MATS[B.m][1+(+B.wet)],g=geo(),vol=yd*27;
@@ -857,7 +883,7 @@ ${noTr(r)?'<p class="hint" style="margin:0">No trailer selected. Use one of your
 ${isMy&&r.dirty?'<p class="warn" style="margin:6px 0 0;font-size:14px">Unsaved changes to this saved trailer.</p>':''}
 ${MY.length?`<ul>${MY.map(t=>`<li class="${t.id===S.trailerP?'cur':''}"><span><b>${esc(t.name)}</b>${({bp:'Bumper pull',fw:'Fifth wheel',gn:'Gooseneck'})[t.type]} · ${t.len}×${t.wid} ft · ${fmt(t.dry)} lb empty · GVWR ${fmt(t.gvwr)} lb</span><button data-my-use="${t.id}">${t.id===S.trailerP?'In use':'Use'}</button><button data-my-del="${t.id}">${myDel===t.id?'Tap again to delete':'Delete'}</button></li>`).join('')}</ul>`:''}
 <div class="btns"><button id="myExp"${MY.length?'':' disabled'}>Export saved trailers</button><label class="btnlike"><input type="file" id="myImp" accept=".json,application/json" hidden>Import…</label><span id="myMsg" class="hint"></span></div>`}
-function snapTrailer(name,id){const r=S.trailer,t={};for(const k of['type','len','wid','tng','axp','axles','axcap','dry','gvwr','ep','brakes','cat'])t[k]=r[k];t.cat=t.cat&&t.cat!=='undefined'?t.cat:'mine';return{...t,id,name:name||'My trailer',src:'mine'}}
+function snapTrailer(name,id){const r=S.trailer,t={};for(const k of['type','len','wid','tng','axp','axles','axcap','dry','gvwr','ep','brakes','cat','dh','ih'])t[k]=r[k];t.cat=t.cat&&t.cat!=='undefined'?t.cat:'mine';return{...t,id,name:name||'My trailer',src:'mine'}}
 $('#myTr').addEventListener('click',async e=>{const b=e.target;const name=(($('#myName')||{}).value||'').trim()||'My trailer';
  if(b.id==='myNew'){const t=snapTrailer(name,'my-'+Date.now().toString(36));MY.push(t);saveMY();S.trailer={...t};S.trailerP=t.id;save();trailerOpts();buildForms();render();truckInfo();flash('Saved to my trailers')}
  else if(b.id==='myUpd'){const i=MY.findIndex(t=>t.id===S.trailerP);if(i<0)return;MY[i]=snapTrailer(name,S.trailerP);saveMY();S.trailer={...MY[i]};save();trailerOpts();buildForms();render();truckInfo();flash('Saved trailer updated')}

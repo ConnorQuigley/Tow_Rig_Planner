@@ -71,6 +71,9 @@
        sort_order       INTEGER NOT NULL,
        updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
      );`,
+    // v2: deck and interior / side heights (in) for saved trailers; NULL = use the default for the type
+    `ALTER TABLE saved_trailers ADD COLUMN deck_h_in REAL;
+     ALTER TABLE saved_trailers ADD COLUMN interior_h_in REAL;`,
   ];
 
   let SQL = null;
@@ -277,7 +280,7 @@
       return rows(user, 'SELECT * FROM saved_trailers ORDER BY sort_order').map((r) => ({
         type: r.hitch, len: r.length_ft, wid: r.width_ft, tng: r.tongue_ft, axp: r.axle_pos_ft, axles: r.axles,
         axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, ep: r.empty_tongue_pct, brakes: r.brakes,
-        cat: r.category || 'mine', id: r.id, name: r.name, src: 'mine',
+        cat: r.category || 'mine', id: r.id, name: r.name, src: 'mine', dh: r.deck_h_in || 0, ih: r.interior_h_in ?? null,
       }));
     },
 
@@ -288,12 +291,12 @@
         user.run('DELETE FROM saved_trailers');
         const st = user.prepare(
           `INSERT INTO saved_trailers (id, name, category, hitch, length_ft, width_ft, tongue_ft, axle_pos_ft, axles,
-             axle_capacity_lb, dry_lb, gvwr_lb, empty_tongue_pct, brakes, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+             axle_capacity_lb, dry_lb, gvwr_lb, empty_tongue_pct, brakes, sort_order, deck_h_in, interior_h_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
         );
         list.forEach((t, i) =>
           st.run([String(t.id), String(t.name || 'My trailer'), t.cat || 'mine', ['bp', 'fw', 'gn'].includes(t.type) ? t.type : 'bp',
             +t.len || 0, +t.wid || 0, +t.tng || 0, +t.axp || 0, Math.round(+t.axles || 0), +t.axcap || 0, +t.dry || 0,
-            +t.gvwr || 0, +t.ep || 0, t.brakes || 'none', i])
+            +t.gvwr || 0, +t.ep || 0, t.brakes || 'none', i, +t.dh > 0 ? +t.dh : null, t.ih == null || t.ih === '' ? null : Math.max(0, +t.ih || 0)])
         );
         st.free();
         user.exec('COMMIT');
@@ -365,6 +368,7 @@
         rawr: t.rear_axle_rating_lb, wb: t.wheelbase_in, bed: t.bed_ft, drw: !!t.dually, src: t.source, tw: t.tongue_lb,
         fp: t.front_pct, oh: t.rear_overhang_in,
         bedw: t.bed_width_in || 0, wellw: t.wheelwell_in || 0, bodyw: t.body_width_in || 0, cabb: t.cab_back_in || 0, coe: !!t.cab_over,
+        ht: t.height_in || 0, floorh: t.floor_in || 0, cargoh: t.cargo_h_in || 0,
       };
       if (t.box_body) o.box = 1;
       o.cls = t.gvwr_class;
@@ -376,7 +380,7 @@
     L.TR = rows(ref, 'SELECT * FROM trailers ORDER BY sort_order').map((r) => ({
       id: r.id, cat: r.category, name: r.name, type: r.hitch, len: r.length_ft, wid: r.width_ft, axles: r.axles,
       axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, brakes: r.brakes, src: r.source, tng: r.tongue_ft,
-      axp: r.axle_pos_ft, ep: r.empty_tongue_pct,
+      axp: r.axle_pos_ft, ep: r.empty_tongue_pct, dh: r.deck_h_in || 0, ih: r.interior_h_in || 0,
     }));
 
     L.ITEMS = rows(ref, 'SELECT name, weight_lb, length_ft, width_ft FROM cargo_items ORDER BY sort_order').map((x) => [x.name, x.weight_lb, x.length_ft, x.width_ft]);

@@ -40,6 +40,7 @@ js/plan3d.js                   3D load plan (three.js scene, orbit camera, drag-
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
 db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
+db/seed_heights.sql            Overall height, load-floor height and bed depth / cargo interior height per vehicle; deck and interior / side height per trailer
 data/towplanner.sqlite         Built reference database (generated from db/, committed for hosting)
 data/tow-rig-planner-database.xlsx  Spreadsheet read-out of the library (not used by the app)
 offline/tow-rig-planner-offline.html  Single-file offline build (generated)
@@ -71,7 +72,7 @@ Views `v_trucks` and `v_trailers` join in category labels and derived values. Tr
 
 ### Changing the data
 
-1. Edit `db/seed.sql`, `db/seed_dimensions.sql` (or `db/schema.sql`).
+1. Edit `db/seed.sql`, `db/seed_dimensions.sql`, `db/seed_heights.sql` (or `db/schema.sql`).
 2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks), stamps version tags on the CSS, JS and database links in `index.html` so browsers don't mix new and cached files, and rebuilds the offline file. After editing only `css/` or `js/`, run `npm run stamp && npm run build:offline`.
 3. Commit the `db/` changes together with the rebuilt files.
 
