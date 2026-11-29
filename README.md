@@ -2,15 +2,17 @@
 
 A single-page web app for planning a tow: pick a truck and trailer, drag cargo around a top-down plan, and see tongue weight, axle loads and every rating update as you go. It also plans the route, the tie-downs, the rental and the paperwork.
 
-No install, no server, no account. Everything runs in the browser and saves to that browser's local storage.
+No account and no backend. The app is a static site: the vehicle library lives in a SQLite database that runs in the browser (via [sql.js](https://sql.js.org)), and your plans are saved in a second SQLite database on your device.
 
 ## Run it
 
 | Option | How |
 |---|---|
 | **Online (GitHub Pages)** | Settings → Pages → Deploy from branch → `main` / root. The app is then at `https://connorquigley.github.io/Tow_Rig_Planner/`. Works on phones. |
-| **Offline** | Download [`offline/tow-rig-planner-offline.html`](offline/tow-rig-planner-offline.html) and double-click it. Everything is built in, including the PDF library, so it works with no internet. |
-| **Local copy** | Open `index.html` in a browser. Needs internet only to load the PDF library from cdnjs. |
+| **Offline** | Download [`offline/tow-rig-planner-offline.html`](offline/tow-rig-planner-offline.html) and double-click it. Everything is built in (database, SQLite engine, PDF library), so it works with no internet. |
+| **Local development** | `npm start`, then open http://localhost:8080. Needs Node 22.5 or newer; there are no npm dependencies. |
+
+Opening `index.html` straight from disk won't work: browsers block loading the database file from a `file://` page. Use `npm start` or the offline file.
 
 On a phone, open the hosted link in Safari or Chrome. File previewers (iPhone Files, most Android viewers) show HTML without running it, so the lists come up empty.
 
@@ -30,12 +32,45 @@ On a phone, open the hosted link in Safari or Chrome. File previewers (iPhone Fi
 ## Repository layout
 
 ```
-index.html                              The app (loads jsPDF from cdnjs)
-offline/tow-rig-planner-offline.html    Same app with jsPDF embedded, for offline use
-data/tow-rig-planner-database.xlsx      Read-out of the built-in database (trucks, trailers, items, bulk materials)
+index.html                     Page markup
+css/styles.css                 Styles
+js/db.js                       Database layer: loads SQLite, reads the library, saves your plans
+js/app.js                      Planner logic (calculations, load plan, rigging, route, rentals, PDF)
+db/schema.sql                  Reference database schema (tables, keys, constraints, views)
+db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
+data/towplanner.sqlite         Built reference database (generated from db/, committed for hosting)
+data/tow-rig-planner-database.xlsx  Spreadsheet read-out of the library (not used by the app)
+offline/tow-rig-planner-offline.html  Single-file offline build (generated)
+tools/build-db.mjs             Builds data/towplanner.sqlite and checks foreign keys and sanity rules
+tools/build-offline.mjs        Builds the offline file with everything inlined
+tools/serve.mjs                Local static server
+vendor/                        sql.js 1.10.3 and jsPDF 2.5.1 (with their licenses)
 ```
 
-`index.html` is the source of truth. To rebuild the offline file, replace the jsPDF `<script src=…>` tag with the contents of `jspdf.umd.min.js` (v2.5.1) inline.
+## Database
+
+**Reference database** (`data/towplanner.sqlite`, read-only in the app):
+
+| Table | Holds |
+|---|---|
+| `vehicle_categories`, `trucks`, `truck_estimated_fields` | 231 tow vehicles; which figures are estimates |
+| `trailer_categories`, `trailers` | 63 trailers |
+| `cargo_items`, `bulk_materials` | Cargo presets and loose-material densities |
+| `states`, `state_borders`, `cities` | Brake thresholds, speed notes, statutes, routing graph |
+| `rental_providers`, `rental_vehicles`, `rental_trailers` | Rental fleets, linked to the truck and trailer libraries |
+| `tiedown_types` | Strap and chain ratings |
+| `checklists`, `checklist_sections`, `checklist_items` | Gear and rigging checklists |
+| `data_sources`, `db_info` | Source labels and data version |
+
+Views `v_trucks` and `v_trailers` join in category labels and derived values. Try it from the browser console: `TowDB.query('SELECT full_name, tow_lb FROM v_trucks ORDER BY tow_lb DESC LIMIT 5')`.
+
+**User database** (created on each device, saved in IndexedDB): `plans`, `plan_items`, `checklist_ticks` and `saved_trailers`. Its schema and migrations are in `js/db.js`. The footer has **Back up my data** (downloads a `.sqlite` file) and **Restore from backup**. Data saved by the earlier version of the app (browser local storage) is imported automatically the first time.
+
+### Changing the data
+
+1. Edit `db/seed.sql` (or `db/schema.sql`).
+2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks) and the offline file.
+3. Commit the `db/` changes together with the rebuilt files.
 
 ## Data and accuracy
 

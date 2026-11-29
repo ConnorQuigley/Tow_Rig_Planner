@@ -1,0 +1,16 @@
+{
+  "name": "tow-rig-planner",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Plan a tow: truck and trailer ratings, load placement, tie-downs, route laws and rentals.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build:db": "node --no-warnings tools/build-db.mjs",
+    "build:offline": "node tools/build-offline.mjs",
+    "build": "npm run build:db && npm run build:offline"
+  }
+}
