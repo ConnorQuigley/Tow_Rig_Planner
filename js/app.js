@@ -367,7 +367,7 @@ function card(title,sub,u,c,best,kind,id,src){const[tl,cl]=tier(u);
 <div class="btns" style="grid-column:1/-1;margin-top:2px"><button data-use="${kind}:${id}">Use this ${kind==='t'?'truck':'trailer'}</button></div></div>`}
 $('#finder').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;const[k,id]=b.dataset.use.split(':');
  if(k==='t'){setTruck(id)}else{const packed=findTrailers.cache?.[id];setTrailer(id);if(packed){for(const p of packed){const it=S.items.find(i=>i.id===p.id);if(it){it.zone='trailer';it.u=p.u;it.y=p.y;it.L=p.L;it.W=p.W}}normalize();save();render()}}
- $('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})});
+ openSec($('#plan'));$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})});
 $('#fTruckOn').onchange=e=>{S.find.truck=e.target.checked;save();findTrucks()};$('#fTrailerOn').onchange=e=>{S.find.trailer=e.target.checked;save();findTrailers()};
 $('#fTruckCat').onchange=e=>{S.find.cat=e.target.value;save();findTrucks()};$('#fSameType').onchange=e=>{S.find.same=e.target.checked;save();findTrailers()};$('#fStaged').onchange=e=>{S.find.staged=e.target.checked;save();findTrailers()};
 
@@ -494,7 +494,7 @@ function rcard(x,k,ow){const o=x.o,lab=x.st==='bad'?'Won\'t work':x.m?(k==='k'?'
 <div class="meta"><b style="font-size:18px">≈ ${money(x.p.total)}</b><span>${esc(x.p.lines.join(' · '))}</span>${ow&&o.ow?'<span>Rough figure: one-way prices are quoted by route and date, and one-way trailers often cost several times the local rate</span>':''}</div>
 <div class="meta">${o.url?`<a href="${o.url}">${ow&&o.ow?'Get a one-way quote':'See it on '+esc(o.prov.split(' /')[0])}</a>`:''}${o.url2?`<a href="${o.url2}">RVshare</a>`:''}${locLinks(o.prov,ow&&(o.ow||o.local))}</div>
 ${o.lib&&x.st!=='bad'?`<div class="btns" style="grid-column:1/-1;margin-top:0"><button data-rlib="${k}:${o.lib}">Use in planner</button></div>`:''}</div>`}
-$('#rent').addEventListener('click',e=>{const b=e.target.closest('[data-rlib]');if(!b)return;const[k,id]=b.dataset.rlib.split(':');if(k==='k')setTruck(id);else setTrailer(id);$('#plan').scrollIntoView({block:'center'})});
+$('#rent').addEventListener('click',e=>{const b=e.target.closest('[data-rlib]');if(!b)return;const[k,id]=b.dataset.rlib.split(':');if(k==='k')setTruck(id);else setTrailer(id);openSec($('#plan'));$('#plan').scrollIntoView({block:'center'})});
 document.querySelectorAll('.rentT').forEach(x=>x.onchange=e=>{S.rent.truck=e.target.checked;save();renderRent()});
 document.querySelectorAll('.rentR').forEach(x=>x.onchange=e=>{S.rent.trailer=e.target.checked;save();renderRent()});
 $('#rDays').oninput=e=>{S.rent.days=Math.max(.5,+e.target.value||1);save();renderRent()};
@@ -747,7 +747,7 @@ function renderBulk(){const B=S.bulk,m=MATS[B.m],dens=m[1+(+B.wet)],w=B.yd*dens,
 <div class="stat"><span>Footprint on this trailer</span><b>${it.L}′ × ${it.W}′</b><span>${it.pile.depth>B.depth+.05?`heaped ${it.pile.depth.toFixed(1)} ft deep: the deck is too short for ${B.depth} ft`:`at ${B.depth} ft deep`}</span></div>
 <div class="stat"><span>Most this trailer can take</span><b class="${mt>=B.yd?'ok':'bad'}">${mt} yd</b><span>${fmt(mt*dens)} lb within every rating. ${esc(limitWhy('trailer',mt))}</span></div>
 <div class="stat"><span>Most the truck bed can take</span><b class="${mb>=B.yd?'ok':'bad'}">${g.bedLen>0?mb+' yd':'n/a'}</b><span>${g.bedLen>0?fmt(mb*dens)+' lb with the trailer hitched as loaded. '+esc(limitWhy('bed',mb)):'no bed or cargo area'}</span></div>`}
-function addBulk(zone){const g=geo(),it=bulkItem(zone,S.bulk.yd);it.id=uid++;placeBulk(it,zone,g);S.items.push(it);sel=it.id;if(zone==='trailer')balanceList(S.items,S.truck,S.trailer);save();render();$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
+function addBulk(zone){const g=geo(),it=bulkItem(zone,S.bulk.yd);it.id=uid++;placeBulk(it,zone,g);S.items.push(it);sel=it.id;if(zone==='trailer')balanceList(S.items,S.truck,S.trailer);save();render();openSec($('#plan'));$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
 $('#bMat').onchange=e=>{S.bulk.m=+e.target.value;save();renderBulk()};$('#bWet').onchange=e=>{S.bulk.wet=+e.target.value;save();renderBulk()};
 $('#bYd').oninput=e=>{S.bulk.yd=Math.max(.25,+e.target.value||.25);save();renderBulk()};$('#bDepth').oninput=e=>{S.bulk.depth=Math.max(.25,+e.target.value||1.5);save();renderBulk()};
 $('#bAddT').onclick=()=>addBulk('trailer');$('#bAddB').onclick=()=>addBulk('bed');
@@ -818,5 +818,27 @@ $('#dbRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
  try{await TowDB.user.importFile(await f.arrayBuffer());$('#dbMsg').textContent='Restored. Reloading…';setTimeout(()=>location.reload(),600)}
  catch(err){$('#dbMsg').textContent='Restore failed: '+err.message}};
 renderDbInfo();
+// collapsible sections: each band's h2 becomes a toggle; collapsed ids are remembered per browser
+const SEC_KEY='towplanner-collapsed',secs=[];
+let secClosed=[];try{secClosed=JSON.parse(localStorage.getItem(SEC_KEY)||'[]')}catch(e){}
+function setSec(o,open,keep){o.btn.setAttribute('aria-expanded',open);o.el.classList.toggle('closed',!open);
+ if(open)o.body.removeAttribute('hidden');else if('onbeforematch' in document.body)o.body.setAttribute('hidden','until-found');else o.body.hidden=true;
+ if(!keep){secClosed=secs.filter(x=>x.el.classList.contains('closed')).map(x=>x.el.id);try{localStorage.setItem(SEC_KEY,JSON.stringify(secClosed))}catch(e){}}}
+function openSec(el){const o=secs.find(x=>x.el.contains(el));if(o&&o.el.classList.contains('closed'))setSec(o,true)}
+document.querySelectorAll('section.band[id], footer.band[id]').forEach(el=>{const wrap=el.firstElementChild,h=wrap&&wrap.querySelector(':scope>h2');if(!h)return;
+ const body=document.createElement('div');body.className='sec-b';body.id=el.id+'-body';while(h.nextSibling)body.appendChild(h.nextSibling);wrap.appendChild(body);
+ const btn=document.createElement('button');btn.type='button';btn.className='sec-t';btn.setAttribute('aria-controls',body.id);
+ btn.append(...h.childNodes);btn.insertAdjacentHTML('beforeend','<span class="chev" aria-hidden="true"></span>');h.appendChild(btn);
+ const o={el,btn,body};secs.push(o);setSec(o,!secClosed.includes(el.id),true);
+ btn.addEventListener('click',()=>setSec(o,o.el.classList.contains('closed')));
+ body.addEventListener('beforematch',()=>setSec(o,true))});
+$('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
+$('#secClose').onclick=()=>secs.forEach(o=>setSec(o,false));
+// links, a hash on load and printing all open the sections they need
+const hashOpen=()=>{const t=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(t)openSec(t)};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const t=document.getElementById(decodeURIComponent(a.hash.slice(1)));if(t)openSec(t)},true);
+addEventListener('hashchange',hashOpen);hashOpen();if(location.hash){const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
+let secPrint=null;addEventListener('beforeprint',()=>{secPrint=secs.filter(o=>o.el.classList.contains('closed'));secPrint.forEach(o=>setSec(o,true,true))});
+addEventListener('afterprint',()=>{if(secPrint)secPrint.forEach(o=>setSec(o,false,true));secPrint=null});
 boot.hidden = true;
 })();
