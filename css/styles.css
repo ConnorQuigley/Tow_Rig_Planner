@@ -151,3 +151,4 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
 .site-foot .sec-b{display:grid;gap:12px}
 .sec-b[hidden]:not([hidden="until-found"]){display:none!important}
+.off{opacity:.5}

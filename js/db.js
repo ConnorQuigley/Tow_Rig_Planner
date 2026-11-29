@@ -110,6 +110,9 @@
     const s = document.currentScript && document.currentScript.src;
     return s ? s.replace(/js\/db\.js(\?.*)?$/, '') : '';
   })();
+  // Content version of the reference database (set by tools/stamp.mjs) so browsers never pair a new
+  // page with a stale cached database, or the reverse.
+  const refVersion = (document.currentScript && document.currentScript.dataset.dbVersion) || '';
 
   // ------------------------------------------------------------------ IndexedDB file store
   function idb() {
@@ -361,6 +364,7 @@
         curb: t.curb_lb, gvwr: t.gvwr_lb, gcwr: t.gcwr_lb, tow: t.tow_lb, fw: t.fifth_wheel_tow_lb, fawr: t.front_axle_rating_lb,
         rawr: t.rear_axle_rating_lb, wb: t.wheelbase_in, bed: t.bed_ft, drw: !!t.dually, src: t.source, tw: t.tongue_lb,
         fp: t.front_pct, oh: t.rear_overhang_in,
+        bedw: t.bed_width_in || 0, wellw: t.wheelwell_in || 0, bodyw: t.body_width_in || 0, cabb: t.cab_back_in || 0, coe: !!t.cab_over,
       };
       if (t.box_body) o.box = 1;
       o.cls = t.gvwr_class;
@@ -379,11 +383,13 @@
     L.MATS = rows(ref, 'SELECT * FROM bulk_materials ORDER BY sort_order').map((m) => [m.name, m.dry_lb_per_yd3, m.typical_lb_per_yd3, m.wet_lb_per_yd3]);
 
     const checklist = (code) => {
-      const items = rows(ref, `SELECT i.section_id, i.text FROM checklist_items i JOIN checklist_sections s ON s.id = i.section_id
+      // i.* rather than named columns so an older cached database (no needs_trailer) still loads
+      const items = rows(ref, `SELECT i.* FROM checklist_items i JOIN checklist_sections s ON s.id = i.section_id
                                WHERE s.checklist = ? ORDER BY s.sort_order, i.sort_order`, [code]);
-      return rows(ref, 'SELECT id, title FROM checklist_sections WHERE checklist = ? ORDER BY sort_order', [code]).map((s) => [
-        s.title, items.filter((i) => i.section_id === s.id).map((i) => i.text),
-      ]);
+      return rows(ref, 'SELECT id, title FROM checklist_sections WHERE checklist = ? ORDER BY sort_order', [code]).map((s) => {
+        const mine = items.filter((i) => i.section_id === s.id);
+        return [s.title, mine.map((i) => i.text), mine.map((i) => !!i.needs_trailer)];  // [title, items, towing-only flags]
+      });
     };
     L.CHECK = checklist('gear');
     L.RCHECK = checklist('rigging');
@@ -461,7 +467,7 @@
       embed ? { wasmBinary: b64ToBytes(embed.wasm) } : { locateFile: (f) => scriptBase + 'vendor/sql.js/' + f }
     );
     const [refBytes, userBytes] = await Promise.all([
-      embed ? b64ToBytes(embed.db) : fetchBytes(scriptBase + 'data/towplanner.sqlite'),
+      embed ? b64ToBytes(embed.db) : fetchBytes(scriptBase + 'data/towplanner.sqlite' + (refVersion ? '?v=' + refVersion : '')),
       loadUserBytes(),
     ]);
     ref = new SQL.Database(refBytes);
