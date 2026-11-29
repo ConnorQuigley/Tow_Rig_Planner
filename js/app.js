@@ -37,13 +37,22 @@ const fi=v=>{const n=v<-0.01;v=Math.abs(v);let f=Math.floor(v),i=Math.round((v-f
 let uid=1;
 let MY=TowDB.user.loadTrailers();
 const saveMY=()=>{try{TowDB.user.saveTrailers(MY)}catch(e){console.error(e)}renderDbInfo()};
-const byId=id=>TDB.find(t=>t.id===id),trById=id=>TR.find(t=>t.id===id)||MY.find(t=>t.id===id);
+// "No trailer": the truck runs on its own; everything that depends on a trailer is switched off.
+const NONE={id:'none',name:'No trailer',type:'none',cat:'none',len:0,wid:0,axles:0,axcap:0,dry:0,gvwr:0,brakes:'none',tng:0,axp:0,ep:0,src:'none'};
+const noTr=(r=S.trailer)=>!r||r.type==='none';
+const byId=id=>TDB.find(t=>t.id===id),trById=id=>id==='none'?NONE:TR.find(t=>t.id===id)||MY.find(t=>t.id===id);
+// Bed / cargo widths (in): class-typical fallbacks for custom trucks and plans saved before widths existed
+const DIMDEF={cuv:[48,40,73],msuv:[50,42,77.5],bof:[52,48,80.5],mid:[57.8,44,74.5],half:[66,50.6,80],hd:[69,50.9,80],drw:[69,50.9,80],van:[70,53,80.5],com:[94,94,80]};
+function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
+ ['bedw','wellw','bodyw'].forEach((k,i)=>{if(!(+t[k]>0))t[k]=L&&L[k]>0?L[k]:t.box&&i<2?92:d[i]});
+ if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
- items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.5},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.4},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
+ items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.3},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.3},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
  route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 if(!S||!S.truck||!S.items)S=sample();else uid=Math.max(0,...S.items.map(i=>i.id))+1;
+fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};
 if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')S.find.cat='suvs';
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
 const save=()=>{try{TowDB.user.savePlan(S)}catch(e){console.error(e)}};
@@ -51,17 +60,21 @@ let sel=null,V=false,lastStates=null;
 
 // ---------- geometry & physics ----------
 function geo(t=S.truck,r=S.trailer){
- const WB=t.wb/12,conv=r.type==='bp';
- const hitchX=conv?WB+t.oh/12:WB-0.2,tail=WB+t.oh/12-1.1,bedLen=+t.bed||0,bedFront=tail-bedLen;
- const boxFront=hitchX+r.tng,boxEnd=boxFront+r.len,axleX=boxFront+r.axp,truckFront=-3.4;
- return{WB,conv,hitchX,tail,bedLen,bedFront,bedW:5.2,boxFront,boxEnd,axleX,truckFront,tw:r.wid,x0:truckFront-1,x1:Math.max(boxEnd,tail)+1.5,y0:Math.min(-6.4,-r.wid/2-2.6),y1:13.8};
+ const WB=t.wb/12,none=noTr(r),conv=!none&&r.type==='bp';
+ const hitchX=none||conv?WB+t.oh/12:WB-0.2,tail=WB+t.oh/12-1.1,bedLen=+t.bed||0,bedFront=tail-bedLen;
+ // bed / cargo floor: wall-to-wall width and the narrower gap between the wheel wells over the rear axle
+ const bedW=Math.max(1,(+t.bedw||62)/12),wellW=Math.min(bedW,Math.max(.5,(+t.wellw||+t.bedw||62)/12)),bodyW=Math.max(4,(+t.bodyw||78)/12);
+ const boxFront=none?hitchX:hitchX+r.tng,boxEnd=none?hitchX:boxFront+r.len,axleX=none?hitchX:boxFront+r.axp,truckFront=-3.4,tw=none?0:r.wid;
+ const half=Math.max(bodyW/2+.6+(t.drw?.9:0),t.box?bedW/2+.4:0);
+ return{WB,none,conv,hitchX,tail,bedLen,bedFront,bedW,wellW,wellX:[WB-1.35,WB+1.35],bodyW,boxFront,boxEnd,axleX,truckFront,tw,
+  x0:truckFront-1,x1:none?Math.max(tail+1.5,truckFront+29):Math.max(boxEnd,tail)+1.5,y0:Math.min(-6.4,-tw/2-2.6,-half-1.4),y1:13.8};
 }
 const base=(z,g)=>z==='trailer'?g.boxFront:z==='bed'?g.bedFront:g.truckFront;
 const absX=(it,g)=>base(it.zone,g)+it.u;
 function refs(it,g){return it.zone==='trailer'?{F:g.boxFront,R:-g.tw/2,lab:'trailer'}:it.zone==='bed'?{F:g.bedFront,R:-g.bedW/2,lab:'bed'}:null}
 function dimsOf(it,g){const rf=refs(it,g);if(!rf)return null;const X=absX(it,g);return{fE:X-it.L/2-rf.F,fC:X-rf.F,rE:it.y-it.W/2-rf.R,rC:it.y-rf.R,rf}}
 function place(it,X,Y,g){
- const inT=X>=g.boxFront&&X<=g.boxEnd&&Math.abs(Y)<=g.tw/2;
+ const inT=!g.none&&X>=g.boxFront&&X<=g.boxEnd&&Math.abs(Y)<=g.tw/2;
  const inB=!inT&&g.bedLen>0&&X>=g.bedFront&&X<=g.tail&&Math.abs(Y)<=g.bedW/2;
  if(inT){X=clamp(X,g.boxFront+it.L/2,g.boxEnd-it.L/2);Y=clamp(Y,-g.tw/2+it.W/2,g.tw/2-it.W/2);it.zone='trailer'}
  else if(inB){X=clamp(X,g.bedFront+it.L/2,g.tail-it.L/2);Y=clamp(Y,-g.bedW/2+it.W/2,g.bedW/2-it.W/2);it.zone='bed'}
@@ -70,29 +83,44 @@ function place(it,X,Y,g){
 }
 const normalize=()=>{const g=geo();for(const it of S.items)place(it,absX(it,g),it.y,g)};
 const range=(r=S.trailer)=>r.type==='bp'?[10,15,12]:[15,25,20];
-const rating=(t,r)=>r.type==='bp'?t.tow:(t.fw||t.tow);
+const rating=(t,r)=>r.type==='bp'||noTr(r)?t.tow:(t.fw||t.tow);
 
 function compute(o={}){
- const t=o.truck||S.truck,r=o.trailer||S.trailer,items=o.items||S.items,g=geo(t,r),WB=g.WB,axU=g.axleX-g.hitchX,p=r.ep/100;
+ const t=o.truck||S.truck,r=o.trailer||S.trailer,items=o.items||S.items,g=geo(t,r),WB=g.WB,none=g.none,axU=g.axleX-g.hitchX,p=r.ep/100;
  let G=+r.dry,mX=r.dry*(g.axleX-p*axU),mY=0,cargoT=0,cargoB=0,big=[];const bed=[];
  for(const it of items){const X=absX(it,g);
-  if(it.zone==='trailer'){G+=it.w;mX+=it.w*X;mY+=it.w*it.y;cargoT+=it.w;if(Math.max(it.L,it.W)>r.len||Math.min(it.L,it.W)>r.wid)big.push(it.name)}
+  if(it.zone==='trailer'&&!none){G+=it.w;mX+=it.w*X;mY+=it.w*it.y;cargoT+=it.w;if(Math.max(it.L,it.W)>r.len||Math.min(it.L,it.W)>r.wid)big.push(it.name)}
   else if(it.zone==='bed'){cargoB+=it.w;bed.push([it.w,X])}}
- const cgX=mX/G,TW=G*(g.axleX-cgX)/axU,twPct=TW/G*100;
- const right=0.5+(mY/G)/Math.max(r.wid-0.6,3),side=(right-0.5)*200;
+ const cgX=none?0:mX/G,TW=none?0:G*(g.axleX-cgX)/axU,twPct=none?0:TW/G*100;
+ const right=none?.5:0.5+(mY/G)/Math.max(r.wid-0.6,3),side=(right-0.5)*200;
  let F=t.curb*t.fp/100,R=t.curb-F;const add=(w,x)=>{R+=w*x/WB;F+=w*(WB-x)/WB};
  const n=Math.max(0,S.cab.n|0);for(let i=0;i<n;i++)add(+S.cab.avg,i<2?0.27*WB:i<5?0.52*WB:0.6*WB);
- add(+S.cab.cargo,0.42*WB);for(const[w,X]of bed)add(w,X);add(+S.hw,g.conv?g.hitchX:WB);
+ add(+S.cab.cargo,0.42*WB);for(const[w,X]of bed)add(w,X);if(!none)add(+S.hw,g.conv?g.hitchX:WB);// no trailer: hitch hardware assumed off
  const d=g.hitchX-WB,F0=F;let M=0;
  if(g.conv&&S.wdh.on&&d>0)M=(S.wdh.f/100)*(TW*d/WB)/(d/(axU*WB)+1/WB);
- const TWt=TW-M/axU;F+=-TWt*d/WB+M/WB;R+=TWt*g.hitchX/WB-M/WB;
- const Ta=G-TW+M/axU,truck=F+R;
- return{t,r,g,G,TW,twPct,cgX,side,F,R,Ta,truck,pay:truck-t.curb,payCap:t.gvwr-t.curb,GCW:truck+Ta,frontLoss:F0-F,cargoT,cargoB,big,axU,unloaded:TW*d/WB,rate:rating(t,r)};
+ if(!none){const TWt=TW-M/axU;F+=-TWt*d/WB+M/WB;R+=TWt*g.hitchX/WB-M/WB}
+ const Ta=none?0:G-TW+M/axU,truck=F+R;
+ return{t,r,g,items,none,G,TW,twPct,cgX,side,F,R,Ta,truck,pay:truck-t.curb,payCap:t.gvwr-t.curb,GCW:truck+Ta,frontLoss:F0-F,cargoT,cargoB,big,axU,unloaded:none?0:TW*d/WB,rate:rating(t,r)};
 }
 const status=(v,cap,warnAt=0.92)=>v>cap?'bad':v>cap*warnAt?'warn':'ok';
 // each check: [level, message, kind] kind: rating | load | equip
+// bed / cargo-area fit: items bigger than the floor, or sitting on a wheel well
+function bedChecks(c){const g=c.g,t=c.t,L=[],area=ENCL.has(t.cat)?'cargo area':t.box?'box':'bed',inch=v=>Math.round(v*12)+'"';
+ for(const it of (c.items||S.items).filter(i=>i.zone==='bed')){const X=absX(it,g);
+  if(it.W>g.bedW+.01||it.L>g.bedLen+.01){L.push(['warn',`${it.name} (${fi(it.L)} × ${fi(it.W)}) is bigger than the ${area} floor (${fi(g.bedLen)} long × ${inch(g.bedW)} wide).`,'load']);continue}
+  if(g.wellW<g.bedW-.05&&Math.abs(it.y)+it.W/2>g.wellW/2+.02&&X+it.L/2>g.wellX[0]&&X-it.L/2<g.wellX[1])
+   L.push(['warn',`${it.name} sits on a wheel well, so it won't lie flat. The ${area} is ${inch(g.wellW)} wide between the wells (${inch(g.bedW)} wall to wall).`,'load'])}
+ return L}
 function checks(c){
  const t=c.t,r=c.r,[lo,hi]=range(r),L=[];
+ if(c.none){// truck only: no tongue, trailer, hitch or combination checks
+  if(c.pay>c.payCap)L.push(['bad',`Truck payload exceeded by ${fmt(c.pay-c.payCap)} lb (people and cargo all count).`,'rating']);
+  if(c.F>t.fawr)L.push(['bad','Front axle is over its rating.','rating']);
+  if(c.R>t.rawr)L.push(['bad',`Rear axle is ${fmt(c.R-t.rawr)} lb over its rating.`,'rating']);
+  L.push(...bedChecks(c));
+  if(t.gvwr>26000)L.push(['info','Truck GVWR is over 26,000 lb (Class 7+): a Class B CDL is required to drive it commercially.','license']);
+  else if(t.gvwr>10000)L.push(['info','For business use across state lines, a vehicle rated over 10,000 lb needs a USDOT number and a DOT medical card.','license']);
+  return L}
  const twS=c.twPct<lo?'bad':c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';
  if(twS!=='ok')L.push([twS,c.twPct<lo?`Tongue weight ${c.twPct.toFixed(1)}% is below ${lo}%. Light tongues are the top cause of sway. Move cargo forward of the axle.`:`Tongue weight ${c.twPct.toFixed(1)}% is above ${hi}%. Move some cargo rearward, toward the axle.`,'load']);
  if(c.G>r.gvwr)L.push(['bad',`Trailer is ${fmt(c.G-r.gvwr)} lb over its GVWR.`,'rating']);
@@ -110,12 +138,13 @@ function checks(c){
  if(r.brakes==='none'&&c.G>3000)L.push(['bad','No trailer brakes: most states require brakes above 3,000 lb.','equip']);
  else if(r.brakes==='none'&&c.G>=1500)L.push(['warn',isRV(r)?'No trailer brakes: CA, ID, NH and NV require brakes on travel trailers of 1,500 lb or more.':'No trailer brakes: Idaho and Nevada require brakes from 1,500 lb, and New Hampshire when the trailer is heavy for the truck.','equip']);
  if(c.big.length)L.push(['warn',`${c.big.join(', ')} is larger than the trailer deck.`,'load']);
+ L.push(...bedChecks(c));
  if(t.gvwr>26000)L.push(['info','Truck GVWR is over 26,000 lb (Class 7+): a Class B CDL is required to drive it commercially.','license']);
  if(r.gvwr>10000&&(t.gvwr+r.gvwr>26000||c.GCW>26000))L.push(['info','Combination over 26,000 lb with a trailer rated over 10,000 lb: Class A CDL for commercial use; CA, TX and some other states also require a non-commercial Class A for personal use.','license']);
  else if(t.gvwr+r.gvwr>10000)L.push(['info','For business use across state lines, a combination rated over 10,000 lb needs a USDOT number and a DOT medical card.','license']);
  return L;
 }
-const util=c=>Math.max(c.G/c.rate,c.G/c.r.gvwr,c.pay/c.payCap,c.GCW/c.t.gcwr,c.R/c.t.rawr,c.F/c.t.fawr,c.Ta/(c.r.axles*c.r.axcap),c.r.type==='bp'?c.TW/c.t.tw:0);
+const util=c=>c.none?Math.max(c.pay/c.payCap,c.truck/c.t.gvwr,c.R/c.t.rawr,c.F/c.t.fawr):Math.max(c.G/c.rate,c.G/c.r.gvwr,c.pay/c.payCap,c.GCW/c.t.gcwr,c.R/c.t.rawr,c.F/c.t.fawr,c.Ta/(c.r.axles*c.r.axcap),c.r.type==='bp'?c.TW/c.t.tw:0);
 const tier=u=>u<=0.8?['Best fit','ok']:u<=0.92?['Good','ok']:['Tight','warn'];
 
 // ---------- packing & balancing (works on any item list) ----------
@@ -167,26 +196,46 @@ function dimSvg(it,g,vert){const d=dimsOf(it,g);if(!d)return'';const X=absX(it,g
 <line x1="${X}" y1="${yt}" x2="${X}" y2="${y2}" stroke="${c}" stroke-width="${sw}" stroke-dasharray=".25 .15"/><line x1="${X-.3}" y1="${yt}" x2="${X+.3}" y2="${yt}" stroke="${c}" stroke-width=".1"/>
 <path d="M${X-.35} ${it.y}h.7M${X} ${it.y-.35}v.7" stroke="${c}" stroke-width=".1"/>${lab(x1+Math.max(d.fE,0)/2+(d.fE<1.4?.9:0),yA-.45,fi(d.fE))}${lab(X,yt-.45,fi(d.rE))}</g>`}
 const dimLayer=(g,vert)=>S.items.filter(it=>it.zone!=='stage'&&(S.showDims||it.id===sel)).map(it=>dimSvg(it,g,vert)).join('');
-function overlay(c,vert){
+function overlay(c,vert){if(c.none)return'';
  const g=c.g,[lo,hi]=range(c.r),s=c.twPct<lo||c.twPct>hi+5?'#ff6b5e':c.twPct>hi?'#ffa94d':'#3fcf8e',top=-g.tw/2;
  return`<line x1="${c.cgX}" x2="${c.cgX}" y1="${top}" y2="${-top}" stroke="${s}" stroke-width=".16"/><path d="M${c.cgX-.6} ${top-1.1}h1.2l-.6 .9z" fill="${s}"/>${T(c.cgX,top-1.75,vert?'CG':'Trailer CG','lb',.7,vert)}`;
 }
 function planInner(c,vert){
  const g=c.g,t=c.t,r=c.r,[lo,hi]=range(r);
- const th=3.35,wheel=(x,y,l=2.5,h=.85)=>`<rect x="${x-l/2}" y="${y-h/2}" width="${l}" height="${h}" rx=".25" fill="#0d0f10" stroke="#555" stroke-width=".05"/>`;
+ const wheel=(x,y,l=2.5,h=.85)=>`<rect x="${x-l/2}" y="${y-h/2}" width="${l}" height="${h}" rx=".25" fill="#0d0f10" stroke="#555" stroke-width=".05"/>`;
  // decorative road markings: solid edge line on the passenger side, dashed lane line on the driver side
  let s=`<g pointer-events="none" aria-hidden="true"><rect x="${g.x0}" y="${g.y0+.3}" width="${g.x1-g.x0}" height=".16" fill="#e9ecee" fill-opacity=".55" data-road="1"/>`;
- const lbX=vert?[g.hitchX+c.axU*(1-(hi+lo)/200),g.axleX+.2]:[];// vertical view: keep dashes clear of the Target CG / Axle labels
+ const lbX=vert&&!g.none?[g.hitchX+c.axU*(1-(hi+lo)/200),g.axleX+.2]:[];// vertical view: keep dashes clear of the Target CG / Axle labels
  for(let x=g.x0+.6;x<g.x1;x+=6)if(!lbX.some(v=>v>x-.7&&v<x+3.7))s+=`<rect x="${x}" y="6.45" width="${Math.min(3,g.x1-x)}" height=".2" fill="#e9ecee" fill-opacity=".55" data-road="1"/>`;
  s+=`</g><rect x="${g.x0+.2}" y="7.4" width="${g.x1-g.x0-.4}" height="${g.y1-7.6}" rx=".4" fill="none" stroke="#59626a" stroke-width=".07" stroke-dasharray=".35 .25"/>`;
- s+=vert?T(g.x0+.9,10.6,'Staging (not counted)','lb',.65,vert):`<text x="${g.x0+.6}" y="8.05" class="lb" font-size=".7">Staging area: not counted. Drag items onto the trailer or into the bed.</text>`;
+ s+=vert?T(g.x0+.9,10.6,'Staging (not counted)','lb',.65,vert):`<text x="${g.x0+.6}" y="8.05" class="lb" font-size=".7">Staging area: not counted. Drag items onto the ${g.none?'truck':'trailer or into the bed'}.</text>`;
+ // tow vehicle, drawn to scale from its body, bed and wheel-well widths
+ const box=!!t.box&&g.bedLen>0,encl=ENCL.has(t.cat)&&!box,cabBack=+t.cabb>0?t.cabb/12:null;
+ const split=box||(!!cabBack&&!encl&&g.bedLen>0);// box trucks and chassis cabs: separate cab and body
+ const hb=split?g.bodyW/2:Math.max(g.bodyW/2,encl?0:g.bedW/2+.25),th=hb+.15;
  s+=wheel(0,-th)+wheel(0,th)+wheel(g.WB,-th)+wheel(g.WB,th);
  if(t.drw)s+=wheel(g.WB,-th-.9)+wheel(g.WB,th+.9);
- s+=`<rect x="${g.truckFront}" y="${-th+.15}" width="${g.tail+.35-g.truckFront}" height="${2*th-.3}" rx="1" fill="#e6eaed" stroke="#9aa4ab" stroke-width=".06"/>`;
- const cabF=2.1,cabB=g.bedLen>0&&!ENCL.has(t.cat)?g.bedFront-.25:g.tail-1;
- s+=`<rect x="${cabF}" y="${-th+.55}" width="${Math.max(1,cabB-cabF)}" height="${2*th-1.1}" rx=".4" fill="#cfd5da"/><rect x="${cabF}" y="${-th+.75}" width=".9" height="${2*th-1.5}" rx=".2" fill="#59656d"/>`;
- if(g.bedLen>0)s+=`<rect x="${g.bedFront}" y="${-g.bedW/2}" width="${g.bedLen}" height="${g.bedW}" fill="#384046" stroke="#22282c" stroke-width=".06"/>`+T(g.bedFront+g.bedLen/2,-g.bedW/2+.55,ENCL.has(t.cat)?'Cargo':t.box?'Box':'Bed','lb',.6,vert);
- {const ce=g.bedLen>0?Math.min(cabB,g.bedFront):cabB;if(ce-cabF>=2.4)s+=T((cabF+.9+ce)/2,0,S.cab.n+' aboard','',.7,vert).replace('<text','<text fill="#2b3236"')}
+ let cabF,cabB;
+ if(split){// box truck or chassis cab: the cab and the box / deck are separate bodies on one frame
+  cabB=cabBack??Math.max(1.5,g.bedFront-.35);cabF=t.coe?g.truckFront+.35:Math.max(g.truckFront+2.2,cabB-4.4);
+  s+=`<rect x="${cabB-.4}" y="-1.4" width="${g.tail-cabB+.2}" height="2.8" fill="#4a5258"/>`;// frame rails
+  s+=`<rect x="${g.truckFront}" y="${-hb}" width="${cabB-g.truckFront}" height="${2*hb}" rx=".8" fill="#e6eaed" stroke="#9aa4ab" stroke-width=".06"/>`;
+ }else{
+  s+=`<rect x="${g.truckFront}" y="${-hb}" width="${g.tail+.35-g.truckFront}" height="${2*hb}" rx="1" fill="#e6eaed" stroke="#9aa4ab" stroke-width=".06"/>`;
+  cabB=g.bedLen>0&&!encl?Math.min(cabBack??Infinity,g.bedFront-.25):g.tail-1;cabF=cabBack&&!encl?Math.max(.6,cabB-4.5):2.1;
+ }
+ s+=`<rect x="${cabF}" y="${-hb+.4}" width="${Math.max(1,cabB-cabF-.15)}" height="${2*hb-.8}" rx=".4" fill="#cfd5da"/><rect x="${cabF}" y="${-hb+.6}" width=".9" height="${2*hb-1.2}" rx=".2" fill="#59656d"/>`;
+ if(split){const bw=g.bedW+(box?4:2)/12,x0=g.bedFront-(box?.17:.08),x1=g.tail+(box?.25:.1);// box walls or deck rails, then the cargo floor inside
+  s+=`<rect x="${x0}" y="${-bw/2}" width="${x1-x0}" height="${bw}" rx=".15" fill="${box?'#e6eaed':'#7b858c'}" stroke="#9aa4ab" stroke-width=".06"/>`}
+ if(g.bedLen>0){s+=`<rect x="${g.bedFront}" y="${-g.bedW/2}" width="${g.bedLen}" height="${g.bedW}" fill="#384046" stroke="#22282c" stroke-width=".06"/>`;
+  if(box&&g.bedFront<cabB-.3)s+=`<rect x="${g.bedFront}" y="${-g.bedW/2}" width="${cabB-g.bedFront}" height="${g.bedW}" fill="#4f5a61" stroke="#22282c" stroke-width=".06"/>`+T((g.bedFront+cabB)/2,g.bedW/2-.55,'Over cab','lb',.5,vert);// "attic" above the cab
+  if(g.wellW<g.bedW-.05){const a=Math.max(g.bedFront,g.wellX[0]),b=Math.min(g.tail,g.wellX[1]),d=(g.bedW-g.wellW)/2;// wheel wells over the rear axle
+   if(b>a)s+=[-1,1].map(k=>`<rect x="${a}" y="${k<0?-g.bedW/2:g.wellW/2}" width="${b-a}" height="${d}" rx=".2" fill="#232a2e" stroke="#59626a" stroke-width=".05"/>`).join('')}
+  s+=T(g.bedFront+g.bedLen/2,-g.bedW/2+.55,encl?'Cargo':box?'Box':'Bed','lb',.6,vert)}
+ {const ce=g.bedLen>0?Math.min(cabB,g.bedFront-(split?.2:0)):cabB;if(ce-cabF>=3.4)s+=T((cabF+.9+ce)/2,0,S.cab.n+' aboard','',.7,vert).replace('<text','<text fill="#2b3236"')}
+ if(g.none){if(g.hitchX>g.tail+.6)s+=`<rect x="${g.tail+.3}" y="-.2" width="${g.hitchX-g.tail-.5}" height=".4" fill="#9aa4ab"/>`;// empty receiver
+  s+=`<g id="ov"></g>`;for(const it of S.items)s+=itemSvg(it,g,vert);s+=`<g id="rg">${rigLayer(g,vert)}</g><g id="dm">${dimLayer(g,vert)}</g>`;
+  return`<style>.lb{fill:#c4ccd1;font-family:Overpass,Arial,sans-serif}text{font-family:Overpass,Arial,sans-serif}</style><g id="world" ${vert?'transform="matrix(0 1 -1 0 0 0)"':''}>${s}</g>`}
  if(g.conv)s+=`<rect x="${g.tail+.3}" y="-.25" width="${g.hitchX-g.tail-.3}" height=".5" fill="#9aa4ab"/><circle cx="${g.hitchX}" cy="0" r=".38" fill="#c9d0d5" stroke="#222" stroke-width=".06"/>`;
  else s+=`<circle cx="${g.hitchX}" cy="0" r=".8" fill="#9aa4ab" stroke="#222" stroke-width=".06"/>`;
  const ax=[];for(let i=0;i<r.axles;i++)ax.push(g.axleX+(i-(r.axles-1)/2)*2.9);
@@ -249,7 +298,7 @@ ${it.pile?`<p class="hint" style="color:#aab3b9">${it.pile.yd} cubic yd of ${esc
 }
 
 // ---------- ticket ----------
-function rowsFor(c){const t=c.t,r=c.r;return[['Trailer, loaded',c.G,r.gvwr,'trailer GVWR'],['Trailer vs tow rating',c.G,c.rate,'tow rating',.8],['Trailer axles',c.Ta,r.axles*r.axcap,'axle rating'],['Steer axle (front)',c.F,t.fawr,'FAWR'],['Drive axle (rear)',c.R,t.rawr,'RAWR'],['Truck gross',c.truck,t.gvwr,'GVWR'],['Payload used',c.pay,c.payCap,'payload'],['Combined rig',c.GCW,t.gcwr,'GCWR']].concat(r.type==='bp'?[['Tongue vs hitch',c.TW,t.tw,'hitch rating']]:[])}
+function rowsFor(c){const t=c.t,r=c.r;if(c.none)return[['Steer axle (front)',c.F,t.fawr,'FAWR'],['Drive axle (rear)',c.R,t.rawr,'RAWR'],['Truck gross',c.truck,t.gvwr,'GVWR'],['Payload used',c.pay,c.payCap,'payload']];return[['Trailer, loaded',c.G,r.gvwr,'trailer GVWR'],['Trailer vs tow rating',c.G,c.rate,'tow rating',.8],['Trailer axles',c.Ta,r.axles*r.axcap,'axle rating'],['Steer axle (front)',c.F,t.fawr,'FAWR'],['Drive axle (rear)',c.R,t.rawr,'RAWR'],['Truck gross',c.truck,t.gvwr,'GVWR'],['Payload used',c.pay,c.payCap,'payload'],['Combined rig',c.GCW,t.gcwr,'GCWR']].concat(r.type==='bp'?[['Tongue vs hitch',c.TW,t.tw,'hitch rating']]:[])}
 function sideTxt(c){return Math.abs(c.side)<1?'balanced':Math.round(Math.abs(c.side))+'% heavier '+(c.side>0?'right':'left')}
 const TKI={
 'tw':'Tongue weight is the downward push of the trailer coupler on the hitch ball. Too little (under about 10% of the loaded trailer on a bumper pull) lets the trailer sway; too much overloads the truck\'s rear axle and lifts weight off the steering. Fifth wheels and goosenecks aim for 15–25% pin weight. The gauge shows where yours falls: green is the target band, amber is borderline, red is out of range. Move heavy cargo forward of the trailer axle to raise it, rearward to lower it.',
@@ -267,53 +316,68 @@ const tkOpen=new Set();
 const iBtn=k=>`<button class="ib" data-tki="${esc(k)}" aria-expanded="${tkOpen.has(k)}" aria-label="What is this?">i</button>`;
 const iTxt=k=>tkOpen.has(k)?`<div class="itx">${esc(TKI[k])}</div>`:'';
 function renderTicket(c){
- const r=c.r,[lo,hi]=range(r);
+ const r=c.r,[lo,hi]=range(r);$('#twBox').hidden=c.none;$('#ntBox').hidden=!c.none;
+ if(c.none){const left=c.payCap-c.pay;$('#ntBig').innerHTML=`<span class="${left<0?'bad':''}">${fmt(left)} lb</span>`;$('#ntPct').textContent=`No trailer: truck-only check. ${Math.round(c.pay/c.payCap*100)}% of ${fmt(c.payCap)} lb payload used.`}
  $('#twBig').textContent=fmt(c.TW)+' lb';$('#twInfo').innerHTML=iBtn('tw');$('#twTxt').innerHTML=iTxt('tw');
  const twS=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';
  $('#twPct').innerHTML=`<b class="${twS}">${c.twPct.toFixed(1)}%</b> of ${fmt(c.G)} lb loaded trailer · target ${lo}–${hi}%`;
  const mx=r.type==='bp'?25:35,P=v=>clamp(v/mx*100,0,100);
  $('#gauge').style.background=`linear-gradient(90deg,#e0675e 0 ${P(lo-2)}%,#f2b25c ${P(lo-2)}% ${P(lo)}%,#3fb37f ${P(lo)}% ${P(hi)}%,#f2b25c ${P(hi)}% ${P(hi+5)}%,#e0675e ${P(hi+5)}%)`;
  $('#gauge').innerHTML=`<i style="left:${P(c.twPct)}%"></i><span style="left:${P(lo)}%">${lo}%</span><span style="left:${P(hi)}%">${hi}%</span>`;
- $('#tkType').textContent=r.type==='bp'?(S.wdh.on?'Bumper pull · WDH':'Bumper pull'):r.type==='fw'?'Fifth wheel':'Gooseneck';
+ $('#tkType').textContent=c.none?'Truck only':r.type==='bp'?(S.wdh.on?'Bumper pull · WDH':'Bumper pull'):r.type==='fw'?'Fifth wheel':'Gooseneck';
  const col={ok:'#3fb37f',warn:'#f2b25c',bad:'#e0675e'};
  $('#rows').innerHTML=rowsFor(c).map(([n,v,cap,cl,wa])=>{const s=status(v,cap,wa);return`<div class="row"><span>${n} ${iBtn(n)}</span><b class="${s}">${fmt(v)} <span style="color:#5d656b;font-weight:400">/ ${fmt(cap)}</span></b><div class="bar"><div style="width:${clamp(v/cap*100,0,100)}%;background:${col[s]}"></div></div>${iTxt(n)}</div>`}).join('')+
- `<div class="row"><small>${iBtn('notes')} ${c.g.conv?`The tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; the WDH puts back ${fmt(c.unloaded-c.frontLoss)} lb (${S.wdh.f}%)`:''}. `:''}Side to side: ${sideTxt(c)}. Bed cargo ${fmt(c.cargoB)} lb.</small>${iTxt('notes')}</div>`;
+ `<div class="row"><small>${iBtn('notes')} ${c.g.conv?`The tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; the WDH puts back ${fmt(c.unloaded-c.frontLoss)} lb (${S.wdh.f}%)`:''}. `:''}${c.none?'':`Side to side: ${sideTxt(c)}. `}${ENCL.has(c.t.cat)||c.t.box?'Cargo area':'Bed'} cargo ${fmt(c.cargoB)} lb (${fi(c.g.bedLen)} × ${Math.round(c.g.bedW*12)}" floor${c.g.wellW<c.g.bedW-.05?`, ${Math.round(c.g.wellW*12)}" between wheel wells`:''}).</small>${iTxt('notes')}</div>`;
  const L=checks(c);
- $('#checks').innerHTML=L.length?L.map(([s,m])=>`<li class="${s}"><span>${esc(m)}</span></li>`).join(''):`<li class="ok"><span>Every rating is within limits and tongue weight is in range.</span></li>`;
+ $('#checks').innerHTML=L.length?L.map(([s,m])=>`<li class="${s}"><span>${esc(m)}</span></li>`).join(''):`<li class="ok"><span>${c.none?'Every truck rating is within limits.':'Every rating is within limits and tongue weight is in range.'}</span></li>`;
 }
 
 // ---------- pickers & forms ----------
-const FT=[['curb','Curb weight','lb'],['gvwr','GVWR','lb'],['gcwr','GCWR','lb'],['tow','Max conventional tow','lb'],['fw','Fifth-wheel / gooseneck tow (0 if none)','lb'],['fawr','Front axle rating (FAWR)','lb'],['rawr','Rear axle rating (RAWR)','lb'],['tw','Hitch / receiver max tongue','lb'],['wb','Wheelbase','in'],['oh','Rear axle to hitch ball','in'],['fp','Curb weight on front axle','%'],['bed','Bed / cargo length','ft']];
+const FT=[['curb','Curb weight','lb'],['gvwr','GVWR','lb'],['gcwr','GCWR','lb'],['tow','Max conventional tow','lb'],['fw','Fifth-wheel / gooseneck tow (0 if none)','lb'],['fawr','Front axle rating (FAWR)','lb'],['rawr','Rear axle rating (RAWR)','lb'],['tw','Hitch / receiver max tongue','lb'],['wb','Wheelbase','in'],['oh','Rear axle to hitch ball','in'],['fp','Curb weight on front axle','%'],['bed','Bed / cargo length','ft'],['bedw','Bed / cargo width, wall to wall','in'],['wellw','Width between wheel wells','in','same as the width on a flat floor'],['bodyw','Body / cab width (no mirrors)','in'],['cabb','Front axle to back of cab','in','box trucks and chassis cabs; 0 = automatic']];
 const FR=[['len','Deck / box length','ft'],['wid','Deck width','ft'],['tng','Coupler to front of box','ft','negative for fifth-wheel overhang'],['axp','Front of box to axle center','ft'],['axles','Number of axles',''],['axcap','Rating per axle','lb'],['dry','Empty (dry) weight','lb'],['gvwr','Trailer GVWR','lb'],['ep','Empty tongue / pin weight','%']];
 function fld(id,l,u,v,extra,est){return`<label for="${id}">${esc(l)}${u?` <small>(${u})</small>`:''}${est?' <span class="est">est.</span>':''}${extra?`<br><small>${esc(extra)}</small>`:''}<input id="${id}" type="number" step="any" value="${v??0}"></label>`}
 function buildForms(){setTimeout(renderMy);
  const t=S.truck,r=S.trailer,est=new Set(t.est||[]);
- $('#fTruck').innerHTML=FT.map(([k,l,u])=>fld('t-'+k,l,u,t[k],'',est.has(k))).join('')+`<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="t-drw" ${t.drw?'checked':''}>Dual rear wheels</label>`;
+ $('#fTruck').innerHTML=FT.filter(([k])=>k!=='cabb'||t.box||t.cat==='com'||+t.cabb>0).map(([k,l,u,x])=>fld('t-'+k,l,u,t[k],x,est.has(k))).join('')+`<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="t-drw" ${t.drw?'checked':''}>Dual rear wheels</label>`;
+ if(noTr(r)){$('#fTrailer').innerHTML=`<p class="hint" style="grid-column:1/-1;margin:0">No trailer selected, so the truck is planned on its own: tongue weight, trailer ratings, hitch, brake laws and trailer rentals are switched off. Pick a trailer in the Trailer menu at the top (or one of your saved trailers below) to tow one.</p>`}else{
  $('#fTrailer').innerHTML=`<label>Type<select id="r-type"><option value="bp">Bumper pull</option><option value="fw">Fifth wheel</option><option value="gn">Gooseneck</option></select></label><label>Brakes<select id="r-brakes"><option value="none">None</option><option value="electric">Electric</option><option value="surge">Surge (hydraulic)</option><option value="eoh">Electric-over-hydraulic</option></select></label>`+FR.map(([k,l,u,x])=>fld('r-'+k,l,u,r[k],x,(r.src==='typical'||r.src==='maker')&&['tng','axp','ep'].concat(r.src==='typical'?['dry']:[]).includes(k))).join('');
- $('#r-type').value=r.type;$('#r-brakes').value=r.brakes;
- $('#fCab').innerHTML=fld('c-n','People (incl. driver)','',S.cab.n)+fld('c-avg','Average person weight','lb',S.cab.avg)+fld('c-cargo','Cargo inside the cab','lb',S.cab.cargo)+fld('c-hw','Hitch hardware weight','lb',S.hw)+`<label class="chk" style="color:var(--ink)"><input type="checkbox" id="c-wdh" ${S.wdh.on?'checked':''}>Weight-distribution hitch</label>`+fld('c-f','WDH front-axle restore','%',S.wdh.f);
+ $('#r-type').value=r.type;$('#r-brakes').value=r.brakes}
+ $('#fCab').innerHTML=fld('c-n','People (incl. driver)','',S.cab.n)+fld('c-avg','Average person weight','lb',S.cab.avg)+fld('c-cargo','Cargo inside the cab','lb',S.cab.cargo)+(noTr(r)?`<p class="hint" style="grid-column:1/-1;margin:0">Hitch hardware and weight distribution apply only when towing.</p>`:fld('c-hw','Hitch hardware weight','lb',S.hw)+`<label class="chk" style="color:var(--ink)"><input type="checkbox" id="c-wdh" ${S.wdh.on?'checked':''}>Weight-distribution hitch</label>`+fld('c-f','WDH front-axle restore','%',S.wdh.f));
  const custT=()=>{if(S.truckP!=='custom'){S.truckP='custom';S.truck.name=(S.truck.name||'Truck')+' (edited)';S.truck.src='custom';truckOpts($('#tSearch').value)}};
- for(const[k]of FT)$('#t-'+k).oninput=e=>{S.truck[k]=+e.target.value||0;custT();normalize();save();render(false);truckInfo()};
+ for(const[k]of FT)if($('#t-'+k))$('#t-'+k).oninput=e=>{S.truck[k]=+e.target.value||0;if(k==='bedw'&&S.truck.wellw>S.truck.bedw)S.truck.wellw=S.truck.bedw;custT();normalize();save();render(false);truckInfo()};
+ $('#t-wellw').onchange=e=>{if(+e.target.value>S.truck.bedw||!(+e.target.value>0)){S.truck.wellw=S.truck.bedw;e.target.value=S.truck.bedw;save();render(false)}};
  $('#t-drw').onchange=e=>{S.truck.drw=e.target.checked;save();render()};
- for(const[k]of FR)$('#r-'+k).oninput=e=>{S.trailer[k]=k==='axles'?Math.max(1,Math.min(4,+e.target.value|0)):(+e.target.value||0);if(S.trailerP.startsWith('my-'))S.trailer.dirty=true;else if(S.trailerP!=='custom'){S.trailerP='custom';S.trailer.name+=' (edited)';S.trailer.src='custom';trailerOpts()}normalize();save();render(false);renderMy()};
- $('#r-type').onchange=e=>{S.trailer.type=e.target.value;if(S.trailerP.startsWith('my-'))S.trailer.dirty=true;normalize();save();render();renderMy()};$('#r-brakes').onchange=e=>{S.trailer.brakes=e.target.value;if(S.trailerP.startsWith('my-'))S.trailer.dirty=true;save();render();renderMy()};
+ if(!noTr(r)){for(const[k]of FR)$('#r-'+k).oninput=e=>{S.trailer[k]=k==='axles'?Math.max(1,Math.min(4,+e.target.value|0)):(+e.target.value||0);if(S.trailerP.startsWith('my-'))S.trailer.dirty=true;else if(S.trailerP!=='custom'){S.trailerP='custom';S.trailer.name+=' (edited)';S.trailer.src='custom';trailerOpts()}normalize();save();render(false);renderMy()};
+ $('#r-type').onchange=e=>{S.trailer.type=e.target.value;if(S.trailerP.startsWith('my-'))S.trailer.dirty=true;normalize();save();render();renderMy()};$('#r-brakes').onchange=e=>{S.trailer.brakes=e.target.value;if(S.trailerP.startsWith('my-'))S.trailer.dirty=true;save();render();renderMy()}}
  $('#c-n').oninput=e=>{S.cab.n=Math.max(0,+e.target.value|0);$('#qPeople').value=S.cab.n;save();render(false)};
  $('#c-avg').oninput=e=>{S.cab.avg=+e.target.value||0;save();render(false)};$('#c-cargo').oninput=e=>{S.cab.cargo=+e.target.value||0;save();render(false)};
- $('#c-hw').oninput=e=>{S.hw=+e.target.value||0;save();render(false)};$('#c-wdh').onchange=e=>{S.wdh.on=e.target.checked;save();render(false)};
- $('#c-f').oninput=e=>{S.wdh.f=clamp(+e.target.value||0,0,100);save();render(false)};
+ if(!noTr(r)){$('#c-hw').oninput=e=>{S.hw=+e.target.value||0;save();render(false)};$('#c-wdh').onchange=e=>{S.wdh.on=e.target.checked;save();render(false)};
+ $('#c-f').oninput=e=>{S.wdh.f=clamp(+e.target.value||0,0,100);save();render(false)}}
 }
 function truckOpts(q){q=(q||'').toLowerCase().trim();const words=q.split(/\s+/).filter(Boolean);
  const m=t=>words.every(w=>(t.name+' '+CATS[t.cat]+' class '+t.cls).toLowerCase().includes(w));
  let h=Object.keys(CATS).map(k=>{const L=TDB.filter(t=>t.cat===k&&m(t));return L.length?`<optgroup label="${CATS[k]}">${L.map(t=>`<option value="${t.id}">${esc(t.model+' · '+t.trim+' · '+t.eng+' · Class '+t.cls)}</option>`).join('')}</optgroup>`:''}).join('');
  $('#qTruck').innerHTML=h+`<option value="custom">${S.truckP==='custom'?esc(S.truck.name||'Custom'):'Custom (my numbers)'}</option>`;
  $('#qTruck').value=byId(S.truckP)&&m(byId(S.truckP))?S.truckP:'custom'}
-function trailerOpts(){$('#qTrailer').innerHTML=Object.keys(TCATS).map(k=>`<optgroup label="${TCATS[k]}">${TR.filter(t=>t.cat===k).map(t=>`<option value="${t.id}">${esc(t.name)} · ${fmt(t.gvwr)} lb</option>`).join('')}</optgroup>`).join('')+(MY.length?`<optgroup label="My saved trailers">${MY.map(t=>`<option value="${t.id}">${esc(t.name)} · ${fmt(t.gvwr)} lb</option>`).join('')}</optgroup>`:'')+`<option value="custom">${S.trailerP==='custom'?esc(S.trailer.name||'Custom'):'Custom (my numbers)'}</option>`;$('#qTrailer').value=trById(S.trailerP)?S.trailerP:'custom'}
+function trailerOpts(){$('#qTrailer').innerHTML=`<option value="none">No trailer (truck only)</option>`+Object.keys(TCATS).map(k=>`<optgroup label="${TCATS[k]}">${TR.filter(t=>t.cat===k).map(t=>`<option value="${t.id}">${esc(t.name)} · ${fmt(t.gvwr)} lb</option>`).join('')}</optgroup>`).join('')+(MY.length?`<optgroup label="My saved trailers">${MY.map(t=>`<option value="${t.id}">${esc(t.name)} · ${fmt(t.gvwr)} lb</option>`).join('')}</optgroup>`:'')+`<option value="custom">${S.trailerP==='custom'?esc(S.trailer.name||'Custom'):S.trailerPrev&&S.trailerPrev.P==='custom'?esc(S.trailerPrev.trailer.name||'Custom'):'Custom (my numbers)'}</option>`;$('#qTrailer').value=trById(S.trailerP)?S.trailerP:'custom'}
 function truckInfo(){const t=S.truck,src=t.src||'custom',lab={chart:'Manufacturer chart',spec:'Spec listing',approx:'Approximate',custom:'Your numbers'}[src];
  const cls=src==='approx'?'warn':src==='custom'?'':'ok';
- const r=S.trailer,rl={rental:'U-Haul published spec',typical:'Typical for this size',maker:'Maker spec (one model)',mine:'Your saved trailer'}[r.src]||'Your numbers';
+ const r=S.trailer,rl={rental:'U-Haul published spec',typical:'Typical for this size',maker:'Maker spec (one model)',mine:'Your saved trailer',none:'none (truck only)'}[r.src]||'Your numbers';
  $('#tInfo').innerHTML=`<span class="src">GVWR Class ${vclass(t.gvwr)}${CATS[t.cat]?' · '+CATS[t.cat]:''}</span><span class="src ${cls}">Truck data: ${lab}</span><span class="src">Trailer data: ${rl}</span> ${src==='approx'?'Approximate values are typical for this generation and trim. Check your door sticker before relying on them.':t.est&&t.est.length?'Some fields are estimated; they are marked in the details below.':''}`}
 function setTruck(id){const t=byId(id);if(!t)return;S.truck=JSON.parse(JSON.stringify(t));S.truckP=id;normalize();save();buildForms();truckOpts($('#tSearch').value);render();truckInfo()}
-function setTrailer(id){const t=trById(id);if(!t)return;S.trailer={...t};S.trailerP=id;normalize();save();buildForms();trailerOpts();render();truckInfo()}
+function setTrailer(id){
+ if(id==='custom'&&S.trailerP==='none'&&S.trailerPrev&&S.trailerPrev.P==='custom')return useTrailer({...S.trailerPrev.trailer},'custom');
+ const t=trById(id);if(!t){trailerOpts();return}useTrailer({...t},id)}
+function useTrailer(t,id){const was=S.trailerP;
+ if(id==='none'&&was!=='none')S.trailerPrev={P:was,trailer:{...S.trailer}};// remembered so an edited custom trailer can come back
+ S.trailer=t;S.trailerP=id;
+ if(id==='none'){const g=geo();let x=g.x0+1;for(const it of S.items)if(it.zone==='trailer'){place(it,x+it.L/2,10.6,g);x+=it.L+.4}unoverlap();if(sel!=null&&!S.items.some(i=>i.id===sel))sel=null}
+ normalize();save();buildForms();trailerOpts();trailerUI();render();truckInfo();renderChecklist();if($('#rOut').innerHTML)renderRoute()}
+// switch trailer-only controls on or off
+function trailerUI(){const none=noTr();
+ ['#addT','#bal','#bAddT','#bMaxT','#fSameType'].forEach(q=>{const el=$(q);if(el)el.disabled=none});
+ document.querySelectorAll('.rentR').forEach(x=>{x.disabled=none;x.closest('label')?.classList.toggle('off',none)});
+ $('#addT').title=none?'Pick a trailer first':'';$('#bal').title=none?'Auto-balance sets trailer tongue weight; pick a trailer first':'Slide trailer cargo fore or aft to hit the target tongue weight';}
 $('#tSearch').oninput=e=>truckOpts(e.target.value);
 $('#qTruck').onchange=e=>setTruck(e.target.value);
 $('#qTrailer').onchange=e=>setTrailer(e.target.value);
@@ -327,7 +391,7 @@ $('#bal').onclick=()=>{balanceList(S.items,S.truck,S.trailer);save();render()};
 document.querySelector('.ticket').addEventListener('click',e=>{const b=e.target.closest('[data-tki]');if(!b)return;const k=b.dataset.tki;tkOpen.has(k)?tkOpen.delete(k):tkOpen.add(k);renderTicket(compute())});
 $('#unov').onclick=()=>{const r=unoverlap();save();render();flash((r.moved?`Moved ${r.moved} item${r.moved>1?'s':''}`+(r.staged?`; ${r.staged} didn't fit and went to staging`:''):'Nothing overlaps on the truck or trailer')+(r.left?`. Staging is full; ${r.left} item${r.left>1?'s':''} still stacked there`:''))};
 $('#reset').onclick=()=>{S=sample();sel=null;save();init()};
-function summaryText(c){const t=c.t,r=c.r;return`Tow rig summary\nTruck: ${t.name||'Custom'}\nTrailer: ${r.name||'Custom'}\nLoaded trailer: ${fmt(c.G)} lb (GVWR ${fmt(r.gvwr)})\nTongue: ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%)\n`+rowsFor(c).map(([n,v,cap])=>`${n}: ${fmt(v)} / ${fmt(cap)} lb`).join('\n')+`\nLoad (front edge / right edge from ${'front and right side'}):\n${S.items.filter(i=>i.zone!=='stage').map(i=>{const d=dimsOf(i,geo());return`- ${i.name}, ${fmt(i.w)} lb, ${i.zone}: front ${fi(d.fE)}, right ${fi(d.rE)} (center ${fi(d.fC)} / ${fi(d.rC)})`}).join('\n')}\n`+checks(c).map(x=>'- '+x[1]).join('\n')}
+function summaryText(c){const t=c.t,r=c.r;return`Tow rig summary\nTruck: ${t.name||'Custom'}\n`+(c.none?'Trailer: none (truck only)\n':`Trailer: ${r.name||'Custom'}\nLoaded trailer: ${fmt(c.G)} lb (GVWR ${fmt(r.gvwr)})\nTongue: ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%)\n`)+rowsFor(c).map(([n,v,cap])=>`${n}: ${fmt(v)} / ${fmt(cap)} lb`).join('\n')+`\nLoad (front edge / right edge from ${'front and right side'}):\n${S.items.filter(i=>i.zone!=='stage').map(i=>{const d=dimsOf(i,geo());return`- ${i.name}, ${fmt(i.w)} lb, ${i.zone}: front ${fi(d.fE)}, right ${fi(d.rE)} (center ${fi(d.fC)} / ${fi(d.rC)})`}).join('\n')}\n`+checks(c).map(x=>'- '+x[1]).join('\n')}
 async function copyText(txt,btn,lab){try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch(_){btn.textContent='Copy blocked'}setTimeout(()=>btn.textContent=lab,1600)}
 $('#copy').onclick=e=>copyText(summaryText(compute()),e.target,'Copy summary');
 
@@ -338,7 +402,7 @@ function findTrucks(){const out=$('#fTruckOut');if(!S.find.truck){out.innerHTML=
  const res=L.map(t=>{const c=compute({truck:t});const bad=checks(c).filter(x=>x[0]==='bad'&&x[2]==='rating');return{t,c,u:util(c),pass:!bad.length,why:bad[0]?.[1]}});
  const pass=res.filter(x=>x.pass).sort((a,b)=>{const ta=a.u<=.8?0:a.u<=.92?1:2,tb=b.u<=.8?0:b.u<=.92?1:2;return ta-tb||(ta===0?a.t.gvwr-b.t.gvwr:a.u-b.u)});
  const show=pass.slice(0,6);
- out.innerHTML=`<p class="hint" style="margin:0">${pass.length} of ${res.length} vehicles carry this load (${fmt(compute().G)} lb trailer, ${fmt(S.cab.n)} aboard, ${fmt(compute().cargoB)} lb in the bed).</p>`+
+ out.innerHTML=`<p class="hint" style="margin:0">${pass.length} of ${res.length} vehicles carry this load (${noTr()?'no trailer':fmt(compute().G)+' lb trailer'}, ${fmt(S.cab.n)} aboard, ${fmt(compute().cargoB)} lb in the bed).</p>`+
  (show.length?show.map((x,i)=>card(x.t.model+' · '+x.t.trim,x.t.eng+' · Class '+x.t.cls,x.u,x.c,i===0,'t',x.t.id,SRC[x.t.src])).join(''):`<p>No vehicle in the library passes every rating. Closest:</p>`+res.sort((a,b)=>a.u-b.u).slice(0,3).map(x=>card(x.t.model+' · '+x.t.trim,x.t.eng+' — '+x.why,x.u,x.c,false,'t',x.t.id,SRC[x.t.src])).join(''));
 }
 function cargoForTrailer(){return S.items.filter(i=>i.zone==='trailer'||(S.find.staged&&i.zone==='stage')).map(i=>({...i}))}
@@ -347,7 +411,7 @@ function findTrailers(){const out=$('#fTrailerOut');if(!S.find.trailer){out.inne
  const W=cargo.reduce((s,i)=>s+i.w,0),area=cargo.reduce((s,i)=>s+i.L*i.W,0),t=S.truck;
  const others=S.items.filter(i=>i.zone==='bed');
  const boat=cargo.some(i=>/boat|pontoon/i.test(i.name)),live=cargo.some(i=>rigKind(i)==='animal'),cats=live?['horse']:['util','enc','car','gn'].concat(boat?['boat']:[]);
- let L=TR.filter(r=>cats.includes(r.cat)&&r.id!=='g24l').filter(r=>!S.find.same||r.type===S.trailer.type).filter(r=>r.type==='bp'||canFifth(t));
+ let L=TR.filter(r=>cats.includes(r.cat)&&r.id!=='g24l').filter(r=>!S.find.same||noTr()||r.type===S.trailer.type).filter(r=>r.type==='bp'||canFifth(t));
  const res=[];
  for(const r of L){const items=cargo.map(i=>({...i}));
   const each=items.every(i=>Math.max(i.L,i.W)<=r.len&&Math.min(i.L,i.W)<=r.wid);
@@ -363,7 +427,7 @@ function findTrailers(){const out=$('#fTrailerOut');if(!S.find.trailer){out.inne
 }
 function card(title,sub,u,c,best,kind,id,src){const[tl,cl]=tier(u);
  return`<div class="rc ${best?'best':''}"><h4>${esc(title)}</h4><span class="pill ${u>1?'bad':cl}">${u>1?'Over':best?tl+' · top pick':tl}</span><p>${esc(sub)}${src?' · '+esc(src):''}</p>
-<div class="meta"><span>Tow ${Math.round(c.G/c.rate*100)}%</span><span>Payload left ${fmt(c.payCap-c.pay)} lb</span><span>GCW ${Math.round(c.GCW/c.t.gcwr*100)}%</span><span>Tongue ${c.twPct.toFixed(1)}%</span><span>Highest use ${Math.round(u*100)}%</span></div>
+<div class="meta">${c.none?`<span>Payload left ${fmt(c.payCap-c.pay)} lb</span><span>GVWR ${Math.round(c.truck/c.t.gvwr*100)}%</span><span>Bed ${fi(c.g.bedLen)} × ${Math.round(c.g.bedW*12)}"</span>`:`<span>Tow ${Math.round(c.G/c.rate*100)}%</span><span>Payload left ${fmt(c.payCap-c.pay)} lb</span><span>GCW ${Math.round(c.GCW/c.t.gcwr*100)}%</span><span>Tongue ${c.twPct.toFixed(1)}%</span>`}<span>Highest use ${Math.round(u*100)}%</span></div>
 <div class="btns" style="grid-column:1/-1;margin-top:2px"><button data-use="${kind}:${id}">Use this ${kind==='t'?'truck':'trailer'}</button></div></div>`}
 $('#finder').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;const[k,id]=b.dataset.use.split(':');
  if(k==='t'){setTruck(id)}else{const packed=findTrailers.cache?.[id];setTrailer(id);if(packed){for(const p of packed){const it=S.items.find(i=>i.id===p.id);if(it){it.zone='trailer';it.u=p.u;it.y=p.y;it.L=p.L;it.W=p.W}}normalize();save();render()}}
@@ -411,9 +475,9 @@ function routeCalc(){const R=S.route,a=parseLoc(R.from),b=parseLoc(R.to),v=parse
 function renderRoute(){
  const out=$('#rOut'),x=routeCalc();lastStates=x.err?null:x;
  if(x.err){out.innerHTML=`<p class="strict">${esc(x.err)}</p>`+lawTable();return}
- const{a,b,v,states,mi,hrs,gal}=x,R=S.route,cc=compute(),G=cc.G;
+ const{a,b,v,states,mi,hrs,gal}=x,R=S.route,cc=compute(),G=cc.G,none=cc.none;
  const th=states.map(s=>[effTh(s,cc.r),s]).filter(p=>p[0]!=null).sort((p,q)=>p[0]-q[0])[0],slow=states.filter(s=>SPD[s]);
- const bads=states.filter(s=>brakeStat(s,cc)[0]==='bad'),warns=states.filter(s=>brakeStat(s,cc)[0]==='warn');
+ const bads=none?[]:states.filter(s=>brakeStat(s,cc)[0]==='bad'),warns=none?[]:states.filter(s=>brakeStat(s,cc)[0]==='warn');
  const T2=12,tile=([cx,cy])=>[cx*T2+T2/2,cy*T2+T2/2];
  let m=Object.entries(TILE).map(([k,p])=>{const on=states.includes(k),bad=bads.includes(k),[cx,cy]=tile(p);return`<rect x="${cx-5.4}" y="${cy-5.4}" width="10.8" height="10.8" rx="1.5" style="fill:${bad?'#e0675e':on?'#ffc81e':'var(--line)'}"/><text x="${cx}" y="${cy+.2}" text-anchor="middle" dominant-baseline="middle" font-size="3.6" font-weight="700" style="fill:${on?'#1a1a1a':'var(--mute)'}">${k}</text>`}).join('');
  m+=`<polyline points="${states.map(s=>tile(TILE[s]).join(',')).join(' ')}" fill="none" style="stroke:var(--ink)" stroke-width=".9" stroke-linejoin="round" stroke-dasharray="2 1.2" opacity=".7"/>`;
@@ -421,10 +485,10 @@ function renderRoute(){
  out.innerHTML=`<p class="trip"><b>≈ ${fmt(mi)} mi</b> · ${hrs.toFixed(1)} h driving at ${R.mph} mph · ≈ ${fmt(gal)} gal</p>
 <p class="hint">State sequence and distance are estimates from a state-to-state network, not turn-by-turn routing. <a href="${url}">Open this trip in Google Maps</a> to confirm the roads.</p>
 <svg class="tiles" viewBox="0 0 ${12*T2} ${8*T2}" role="img" aria-label="Map of states on route: ${states.join(', ')}">${m}</svg>
-<div class="strict"><b>${states.length} state${states.length>1?'s':''}: ${states.map(s=>NAMES[s]).join(' → ')}.</b><br>Strictest brake rule for this trailer on this route: ${th?`${NAMES[th[1]]}, brakes at ${fmt(th[0])} lb${isRV(cc.r)?' (travel-trailer rule)':''}`:'none with a fixed weight'}. Your loaded trailer: ${fmt(G)} lb, brakes: ${({none:'none',electric:'electric',surge:'surge',eoh:'electric-over-hydraulic'})[S.trailer.brakes]}.${bads.length?` <span class="bad"><b>Not legal without brakes in ${bads.join(', ')}.</b></span>`:''}${warns.length?` <span class="warn">Check brakes for ${warns.join(', ')} (stopping-distance rule).</span>`:''}${slow.length?`<br>Reduced towing speed limits: ${slow.map(s=>s+' ('+SPD[s].split(' (')[0]+')').join('; ')}.`:''}</div>
+${none?`<div class="strict"><b>${states.length} state${states.length>1?'s':''}: ${states.map(s=>NAMES[s]).join(' → ')}.</b><br>No trailer selected, so trailer brake thresholds and towing speed limits don't apply. Pick a trailer to see each state's rules.</div>`:`<div class="strict"><b>${states.length} state${states.length>1?'s':''}: ${states.map(s=>NAMES[s]).join(' → ')}.</b><br>Strictest brake rule for this trailer on this route: ${th?`${NAMES[th[1]]}, brakes at ${fmt(th[0])} lb${isRV(cc.r)?' (travel-trailer rule)':''}`:'none with a fixed weight'}. Your loaded trailer: ${fmt(G)} lb, brakes: ${({none:'none',electric:'electric',surge:'surge',eoh:'electric-over-hydraulic'})[S.trailer.brakes]}.${bads.length?` <span class="bad"><b>Not legal without brakes in ${bads.join(', ')}.</b></span>`:''}${warns.length?` <span class="warn">Check brakes for ${warns.join(', ')} (stopping-distance rule).</span>`:''}${slow.length?`<br>Reduced towing speed limits: ${slow.map(s=>s+' ('+SPD[s].split(' (')[0]+')').join('; ')}.`:''}</div>
 <div class="states">${states.map((s,i)=>{const[bs,bm]=brakeStat(s,cc);return`<div class="st"><h3><span>${i+1}. ${NAMES[s]}</span><em>${s}</em></h3><p><span class="pill ${bs}">${bm}</span></p><p>Trailer brakes required at: <b>${lawTxt(s)}</b></p><p>Towing speed: ${SPD[s]||'Posted limit; no separate towing limit found'}</p>${NOTE[s]?`<p class="hint">${NOTE[s]}</p>`:''}</div>`}).join('')}</div>
-<h3 style="margin-top:22px">Rules that apply almost everywhere</h3>
-<ul class="prac">${UNIV.map(u=>`<li>${u}</li>`).join('')}</ul>${lawTable()}`;
+`}${none?'':`<h3 style="margin-top:22px">Rules that apply almost everywhere</h3>
+<ul class="prac">${UNIV.map(u=>`<li>${u}</li>`).join('')}</ul>`}${lawTable()}`;
 }
 const UNIV=['Safety chains or cables are required; most states also require a breakaway system on braked trailers.','Working tail, brake and turn lights plus a rear license plate light on the trailer.','Mirrors that give a clear view at least about 200 ft behind; add extensions if the trailer is wider than the truck.','Maximum width is generally 8.5 ft (102 in); combined length is commonly limited to around 65 ft. Wider or longer needs a permit.','Riding in a towed travel trailer is prohibited in most states; a few allow it in fifth wheels with conditions.','Heavy non-commercial combinations (over 26,000 lb GCWR with a trailer over 10,000 lb) need a Class A or special license in some states, and a CDL for commercial use.'];
 function lawTable(){return`<details style="margin-top:16px"><summary>All 50 states: trailer brake thresholds and towing speed notes</summary><div class="scroll"><table class="stack"><thead><tr><th>State</th><th>Trailer brakes required at</th><th>Towing speed</th><th>Notes</th></tr></thead><tbody>${Object.keys(NAMES).map(k=>`<tr><td>${NAMES[k]}</td><td>${lawTxt(k)}</td><td>${SPD[k]||'Posted'}</td><td>${NOTE[k]||''}</td></tr>`).join('')}</tbody></table></div></details>`}
@@ -456,10 +520,11 @@ function renderRent(){const out=$('#rentOut'),R=S.rent;if(document.activeElement
  const c=compute(),days=+R.days||1,miles=rentMiles(),ow=R.trip==='oneway',kind=kindOf(S.trailer),cargo=c.cargoT,items=S.items.filter(i=>i.zone==='trailer'),lmax=items.length?Math.max(...items.map(i=>Math.max(i.L,i.W))):0;
  let h=`<p class="trip" style="font-size:17px">${days} day${days==1?'':'s'} · ${fmt(miles)} rental miles${R.trip!=='local'&&!lastStates?' (plan a route to fill this in)':''} · ${ow?'one way to '+esc(S.route.to):R.trip==='round'?'round trip':'local'}</p><div class="two">`;
  let bestK=null,bestR=null;
- if(R.truck){const fw=S.trailer.type!=='bp',G=c.G,need=c.pay;const fromU=String(S.trailerP).startsWith('uh');
+ if(R.truck){const fw=!noTr()&&S.trailer.type!=='bp',G=c.G,need=c.pay;const fromU=String(S.trailerP).startsWith('uh');
   const match={mid:'uhpk',half:'uhpk',hd:'ent34',drw:'ent1t',van:'uh15',com:'uh26',cuv:'ent34',msuv:'ent34',bof:'ent34'}[S.truck.cat]||'ent34';
   const L=RK.map(o=>{let st='ok',why=[];
-   if(o.tow===0){st='bad';why.push('Not towing capable')}
+   if(noTr()){}// truck only: towing limits don't matter
+   else if(o.tow===0){st='bad';why.push('Not towing capable')}
    else{if(fw){st='bad';why.push('Rental trucks have receiver hitches only; no fifth-wheel or gooseneck')}
     if(G>o.tow){st='bad';why.push(`Trailer ${fmt(G)} lb is over its ${fmt(o.tow)} lb tow limit`)}
     if(o.tows==='penske'||o.tows==='budget'){if(!['car'].includes(kind)||G>o.tow){st='bad';why.push(o.note)}}
@@ -470,7 +535,8 @@ function renderRent(){const out=$('#rentOut'),R=S.rent;if(document.activeElement
    const p=priceK(o,days,miles,true);return{o,st,why,p,m:o.id===match}}).sort((a,b)=>({ok:0,warn:1,bad:2}[a.st]-{ok:0,warn:1,bad:2}[b.st])||(b.m-a.m)||a.p.total-b.p.total);
   bestK=L.find(x=>x.st==='ok')||L.find(x=>x.st==='warn');
   h+=`<div><h3>Tow vehicle rentals</h3><div class="res">${L.slice(0,7).map(x=>rcard(x,'k',ow)).join('')}</div>${L.length>7?`<details><summary>${L.length-7} more that don't fit</summary><div class="res">${L.slice(7).map(x=>rcard(x,'k',ow)).join('')}</div></details>`:''}</div>`}
- if(R.trailer){const tr=S.trailer.type!=='bp'?null:null;const grp=KIND[kind]||[];
+ if(R.trailer&&noTr())h+='<div><h3>Trailer rentals</h3><p>No trailer selected. Pick a trailer type in the Trailer menu (or use the trailer finder) to compare trailer rentals.</p></div>';
+ else if(R.trailer){const grp=KIND[kind]||[];
   const L=RR.map(o=>{let st='ok',why=[];const exact=o.lib&&o.lib===S.trailerP;
    if(!grp.includes(o.kind)){st='bad';why.push(kind==='boat'?'Boat trailers are rarely rented; ask a local marina or dealer':`Different type (${o.kind}) than your ${kind} trailer`)}
    if(o.kind!=='dolly'&&o.kind!=='rv'){if(cargo>o.load){st='bad';why.push(`Holds ${fmt(o.load)} lb; your load is ${fmt(cargo)} lb`)}if(lmax>o.len+.01&&o.len){st='bad';why.push(`Deck ${o.len} ft is shorter than your ${lmax} ft item`)}}
@@ -508,7 +574,7 @@ const KINDS={animal:'Live animal',cargo:'Static cargo',veh:'Wheeled vehicle',equ
 function rigKind(it){const k=S.rig.k[it.id];if(k&&KINDS[k])return k;if(it.pile)return'pile';if(/horse|warmblood|pony|mule|donkey|\bcow\b|steer|cattle|calf|goat|sheep|\bpig\b|hog|alpaca|llama|livestock/i.test(it.name))return'animal';
  if(/excavator|loader|skid|backhoe|dozer|track|tractor|forklift|telehandler|roller|trencher/i.test(it.name))return'equip';
  if(/utv|atv|side-by-side|mower|\bcar\b|suv|pickup|motorcycle|dirt bike|golf|boat|jeep|sedan|snowmobile|vehicle|jet ski|pwc/i.test(it.name))return'veh';return'cargo'}
-function envOf(zone,t=S.truck,r=S.trailer){if(zone==='bed')return ENCL.has(t.cat)||t.box?'enc':'open';
+function envOf(zone,t=S.truck,r=S.trailer){if(zone==='bed')return ENCL.has(t.cat)||t.box?'enc':'open';if(noTr(r))return'';
  return['enc','tt','fw','horse'].includes(r.cat)||/enclosed|cargo trailer|livestock|stock/i.test(r.name)?'enc':'open'}
 function sideH(r=S.trailer){if(envOf('trailer')==='enc')return 6;if(/dump/i.test(r.name))return 2;if(/landscape|high.?side/i.test(r.name))return 2;return r.cat==='util'?1.25:0}
 const deckOf=(it,g)=>it.zone==='trailer'?{F:g.boxFront,E:g.boxEnd,h:g.tw/2}:{F:g.bedFront,E:g.bedFront+g.bedLen,h:g.bedW/2};
@@ -562,7 +628,7 @@ function renderRigCheck(){let n=0,d=0;
 
 function renderRig(){const R=rigAll(),g=geo(),tE=envOf('trailer'),bE=envOf('bed'),t=S.truck,r=S.trailer,hasB=R.some(x=>x.it.zone==='bed');
  const envName=e=>e==='enc'?'enclosed':'open';
- $('#gMode').innerHTML=`<p class="trip">Trailer: <b>${envName(tE)}</b>${hasB||g.bedLen>0?` · ${ENCL.has(t.cat)||t.box?'Cargo area':'Truck bed'}: <b>${envName(bE)}</b>`:''}</p>
+ $('#gMode').innerHTML=`<p class="trip">${g.none?'No trailer':`Trailer: <b>${envName(tE)}</b>`}${hasB||g.bedLen>0?` · ${ENCL.has(t.cat)||t.box?'Cargo area':'Truck bed'}: <b>${envName(bE)}</b>`:''}</p>
 <div class="two"><div class="card ${tE==='open'||bE==='open'?'on':''}"><h3>Open trailers, flatbeds and pickup beds ${tE==='open'||bE==='open'?'<span class="pill ok">applies</span>':''}</h3><ul class="tight">
 <li>Nothing may shift, fall, leak, spill or blow off (49 CFR 393.100). Wind at highway speed lifts light items, so net or tarp anything loose.</li>
 <li>Cargo that isn't contained by sides needs downward force of at least 20% of its weight. Over-the-top straps tightened firmly supply it.</li>
@@ -618,8 +684,8 @@ $('#rcList').addEventListener('change',e=>{const k=e.target.dataset.rk;if(!k)ret
 $('#rcReset').onclick=()=>{S.rck={};save();renderRigCheck()};
 // ---------- checklist ----------
 const ckKey=(g,i)=>g+'.'+i;
-function renderChecklist(){let n=0,d=0;
- $('#clList').innerHTML=CHECK.map(([h,list],g)=>`<section><h3>${esc(h)}</h3>${list.map((x,i)=>{n++;const on=!!S.check[ckKey(g,i)];if(on)d++;return`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`}).join('')}</section>`).join('');
+function renderChecklist(){let n=0,d=0;const none=noTr();
+ $('#clList').innerHTML=CHECK.map(([h,list,fl],g)=>{const rows=list.map((x,i)=>{if(none&&fl&&fl[i])return'';n++;const on=!!S.check[ckKey(g,i)];if(on)d++;return`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`}).join('');return rows?`<section><h3>${esc(h)}</h3>${rows}</section>`:''}).join('')+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
  $('#clProg').innerHTML=`<b>${d} of ${n} checked</b><div class="prog"><div style="width:${d/n*100}%"></div></div>`}
 $('#clList').addEventListener('change',e=>{const k=e.target.dataset.ck;if(!k)return;S.check[k]=e.target.checked;save();renderChecklist()});
 $('#clReset').onclick=()=>{S.check={};save();renderChecklist()};
@@ -661,26 +727,26 @@ async function buildPdf(){
  // title block
  doc.setFillColor(243,244,245);doc.rect(0,0,PW,92,'F');doc.setFillColor(255,200,30);doc.rect(0,92,PW,3,'F');
  font(22,true);doc.text('Tow rig weight and load report',M,44);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
- y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
+ y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(c.none?`No trailer · Truck ${fmt(c.truck)} lb · Payload left ${fmt(c.payCap-c.pay)} lb`:`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
  const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
  if(lastStates)metaRows.push(['Planned route',`${lastStates.a.label} to ${lastStates.b.label}${lastStates.v?' via '+lastStates.v.label:''} (~${fmt(lastStates.mi)} mi)`]);
  if(metaRows.length){head('Trip and rental details');table(['Field','Value'],metaRows,[170,CW-170])}
  if(mt.notes){para('Notes: '+mt.notes,10)}
  head('Tow vehicle');para(`${t.name||'Custom truck'}${t.drw?' (dual rear wheels)':''} - GVWR Class ${vclass(t.gvwr)}`,11,true);
- para(`Data source: ${({chart:'manufacturer towing chart',spec:'published spec listing',approx:'approximate, class-typical values',custom:'entered or edited by user'})[t.src||'custom']}${t.est&&t.est.length?'; estimated fields: '+t.est.join(', '):''}. Verify against the door-jamb label.`,9,false,[93,101,107]);
- table(['Rating','Value'],[['Curb weight',fmt(t.curb)+' lb'],['GVWR',fmt(t.gvwr)+' lb'],['GCWR',fmt(t.gcwr)+' lb'],['Conventional tow rating',fmt(t.tow)+' lb'],['Fifth-wheel / gooseneck rating',t.fw?fmt(t.fw)+' lb':'n/a'],['Axle ratings front / rear',fmt(t.fawr)+' / '+fmt(t.rawr)+' lb'],['Hitch max tongue',fmt(t.tw)+' lb'],['Wheelbase',t.wb+' in'],['People aboard / cab cargo',S.cab.n+' at '+fmt(S.cab.avg)+' lb avg / '+fmt(S.cab.cargo)+' lb'],['Weight-distribution hitch',r.type==='bp'?(S.wdh.on?`Yes, ${S.wdh.f}% front restore`:'No'):'n/a']],[220,CW-220]);
- head('Trailer');para(`${r.name||'Custom trailer'} (${r.type==='bp'?'bumper pull':r.type==='fw'?'fifth wheel':'gooseneck'})`,11,true);
- table(['Spec','Value'],[['Deck',`${r.len} x ${r.wid} ft`],['Empty weight',fmt(r.dry)+' lb'],['GVWR',fmt(r.gvwr)+' lb'],['Axles',`${r.axles} x ${fmt(r.axcap)} lb`],['Brakes',({none:'none',electric:'electric',surge:'surge (hydraulic)',eoh:'electric-over-hydraulic'})[r.brakes]],['Data source',({rental:'U-Haul published spec',typical:'typical for this size',maker:'maker spec for one model',mine:'user saved trailer'})[r.src]||'entered by user']],[220,CW-220]);
+ para(`Data source: ${({chart:'manufacturer towing chart',spec:'published spec listing',approx:'approximate, class-typical values',custom:'entered or edited by user'})[t.src||'custom']}${t.est&&t.est.length?'; estimated: '+t.est.map(k=>((FT.find(f=>f[0]===k)||[,k])[1]).toLowerCase()).join(', '):''}. Verify against the door-jamb label.`,9,false,[93,101,107]);
+ table(['Rating','Value'],[['Curb weight',fmt(t.curb)+' lb'],['GVWR',fmt(t.gvwr)+' lb'],['GCWR',fmt(t.gcwr)+' lb'],['Conventional tow rating',fmt(t.tow)+' lb'],['Fifth-wheel / gooseneck rating',t.fw?fmt(t.fw)+' lb':'n/a'],['Axle ratings front / rear',fmt(t.fawr)+' / '+fmt(t.rawr)+' lb'],['Hitch max tongue',fmt(t.tw)+' lb'],['Wheelbase',t.wb+' in'],[ENCL.has(t.cat)||t.box?'Cargo area':'Bed',`${fi(c.g.bedLen).replace('−','-')} long x ${Math.round(+t.bedw||0)} in wide${+t.wellw&&+t.wellw<+t.bedw-.5?`, ${Math.round(+t.wellw)} in between wheel wells`:''}`],['People aboard / cab cargo',S.cab.n+' at '+fmt(S.cab.avg)+' lb avg / '+fmt(S.cab.cargo)+' lb'],['Weight-distribution hitch',c.none?'n/a (no trailer)':r.type==='bp'?(S.wdh.on?`Yes, ${S.wdh.f}% front restore`:'No'):'n/a']],[220,CW-220]);
+ head('Trailer');if(c.none)para('No trailer: this report covers the truck on its own.',10);else{para(`${r.name||'Custom trailer'} (${r.type==='bp'?'bumper pull':r.type==='fw'?'fifth wheel':'gooseneck'})`,11,true);
+ table(['Spec','Value'],[['Deck',`${r.len} x ${r.wid} ft`],['Empty weight',fmt(r.dry)+' lb'],['GVWR',fmt(r.gvwr)+' lb'],['Axles',`${r.axles} x ${fmt(r.axcap)} lb`],['Brakes',({none:'none',electric:'electric',surge:'surge (hydraulic)',eoh:'electric-over-hydraulic'})[r.brakes]],['Data source',({rental:'U-Haul published spec',typical:'typical for this size',maker:'maker spec for one model',mine:'user saved trailer'})[r.src]||'entered by user']],[220,CW-220])}
  head('Load');const ld=S.items.filter(i=>i.zone!=='stage');
  para('Positions are measured from the front wall and the right-hand (passenger) side of the trailer deck or truck bed. Edge = nearest edge of the item; center = middle of the item.',8.5,false,[93,101,107]);
  const fx=v=>fi(v).replace('−','-');
  table(['Item','Where','Weight','Front edge','Center fr. front','Right edge','Center fr. right'],ld.length?ld.map(i=>{const d=dimsOf(i,c.g);return[i.name+(i.pile?` (${i.pile.yd} yd)`:''),i.zone==='trailer'?'Trailer':'Bed',fmt(i.w)+' lb',fx(d.fE),fx(d.fC),fx(d.rE),fx(d.rC)]}).concat([['Total cargo','',fmt(c.cargoT+c.cargoB)+' lb','','','','']]):[['No cargo loaded','','','','','','']],[CW-370,48,64,-60,-68,-60,-70]);
- if(S.pdf.plan){const im=await planPng(c);if(im){const ih=(CW-8)*im.h/im.w;need(ih+28);doc.addImage(im.data,'JPEG',M+4,y+4,CW-8,ih);doc.setDrawColor(150,156,161);doc.setLineWidth(.75);doc.rect(M,y,CW,ih+8);y+=ih+22;para('Plan view: yellow = trailer cargo, blue = bed cargo, green band = target trailer center of gravity, marker = current CG.',8.5,false,[93,101,107])}}
+ if(S.pdf.plan){const im=await planPng(c);if(im){const ih=(CW-8)*im.h/im.w;need(ih+28);doc.addImage(im.data,'JPEG',M+4,y+4,CW-8,ih);doc.setDrawColor(150,156,161);doc.setLineWidth(.75);doc.rect(M,y,CW,ih+8);y+=ih+22;para(c.none?'Plan view: blue = bed or cargo-area cargo; darker blocks in the bed are the wheel wells.':'Plan view: yellow = trailer cargo, blue = bed cargo, green band = target trailer center of gravity, marker = current CG.',8.5,false,[93,101,107])}}
  head('Weights against ratings');
  const scol={ok:[14,122,79],warn:[166,86,0],bad:[195,50,42]};
- table(['Measure','Weight','Rating','Use','Status'],[['Tongue weight',fmt(c.TW)+' lb',`${range(r)[0]}-${range(r)[1]}% target`,c.twPct.toFixed(1)+'%',(()=>{const[lo,hi]=range(r);const s=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';return[{ok:'OK',warn:'High',bad:c.twPct<lo?'Low':'Too high'}[s],scol[s]]})()]].concat(rowsFor(c).map(([n,v,cap,,wa])=>{const s=status(v,cap,wa);return[n,fmt(v)+' lb',fmt(cap)+' lb',Math.round(v/cap*100)+'%',[{ok:'OK',warn:'Near limit',bad:'OVER'}[s],scol[s]]]})),[160,85,95,55,-(CW-395)]);
- para(`Side-to-side balance: ${sideTxt(c)}.${c.g.conv?` Tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; WDH restores ${fmt(c.unloaded-c.frontLoss)} lb`:''}.`:''}`,9.5);
- head('Warnings');if(L.length)L.forEach(([s,m])=>para((s==='bad'?'[FAIL] ':s==='info'?'[NOTE] ':'[WARN] ')+m,10,false,scol[s]||[93,101,107]));else para('No warnings. Every rating is within limits and tongue weight is in range.',10,false,scol.ok);
+ table(['Measure','Weight','Rating','Use','Status'],(c.none?[]:[['Tongue weight',fmt(c.TW)+' lb',`${range(r)[0]}-${range(r)[1]}% target`,c.twPct.toFixed(1)+'%',(()=>{const[lo,hi]=range(r);const s=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';return[{ok:'OK',warn:'High',bad:c.twPct<lo?'Low':'Too high'}[s],scol[s]]})()]]).concat(rowsFor(c).map(([n,v,cap,,wa])=>{const s=status(v,cap,wa);return[n,fmt(v)+' lb',fmt(cap)+' lb',Math.round(v/cap*100)+'%',[{ok:'OK',warn:'Near limit',bad:'OVER'}[s],scol[s]]]})),[160,85,95,55,-(CW-395)]);
+ if(!c.none)para(`Side-to-side balance: ${sideTxt(c)}.${c.g.conv?` Tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; WDH restores ${fmt(c.unloaded-c.frontLoss)} lb`:''}.`:''}`,9.5);
+ head('Warnings');if(L.length)L.forEach(([s,m])=>para((s==='bad'?'[FAIL] ':s==='info'?'[NOTE] ':'[WARN] ')+m,10,false,scol[s]||[93,101,107]));else para(c.none?'No warnings. Every truck rating is within limits.':'No warnings. Every rating is within limits and tongue weight is in range.',10,false,scol.ok);
  if(S.pdf.rig){head('Rigging plan');const R=rigAll();
   if(!R.length)para('No items loaded.',10);else{
   para('Tie-down counts and ratings per 49 CFR 393.100-393.136 and WSTDA T-1. Credited WLL must be at least half the item weight; direct tie-downs count half their WLL, over-the-top straps to the opposite side count in full.',8.5,false,[93,101,107]);
@@ -691,7 +757,8 @@ async function buildPdf(){
   const tot=rigTotals(R);if(Object.keys(tot).length)para('Bring: '+Object.entries(tot).map(([k,n])=>`${n} x ${STR[k][0]}`).join(', ')+', edge protectors, spare straps.',9.5,true)}
 }
  if(S.pdf.laws){head('State laws on the route');
-  if(lastStates){const G=c.G;table(['State','Brakes required at','Your trailer','Towing speed / notes'],lastStates.states.map(s=>{const[bs,bm]=brakeStat(s,c);return[NAMES[s],lawTxt(s),[bm,scol[bs]],[SPD[s]||'Posted limit',NOTE[s]||''].filter(Boolean).join('. ')]}),[90,140,120,CW-350]);UNIV.forEach(u=>para('- '+u,9))}
+  if(c.none)para('No trailer selected, so trailer brake thresholds and towing speed limits do not apply.'+(lastStates?` Route: ${lastStates.states.map(s=>NAMES[s]).join(' to ')} (~${fmt(lastStates.mi)} mi).`:''),10);
+  else if(lastStates){const G=c.G;table(['State','Brakes required at','Your trailer','Towing speed / notes'],lastStates.states.map(s=>{const[bs,bm]=brakeStat(s,c);return[NAMES[s],lawTxt(s),[bm,scol[bs]],[SPD[s]||'Posted limit',NOTE[s]||''].filter(Boolean).join('. ')]}),[90,140,120,CW-350]);UNIV.forEach(u=>para('- '+u,9))}
   else para('No route planned. Plan a route in the planner to include state-by-state rules.',10)}
  // checklist sheet: each checklist gets a full page; the sheet always starts on an odd page so in
  // two-sided printing the pre-trip checklist is the front and the rigging checklist the back of one
@@ -701,15 +768,15 @@ async function buildPdf(){
   doc.addPage();if(doc.getNumberOfPages()%2===0){font(10,false,[150,156,161]);doc.text('This page intentionally left blank so the checklists print on their own sheet.',PW/2,PH/2,{align:'center'});doc.addPage()}
   const TOP=M+40,BOT=PH-118;// room under the list for the tally and signature lines
   const clLayout=(list,sz,draw,ticks,key)=>{let yy=TOP,n=0,d=0;const lh=sz*1.25;
-   list.forEach(([h,items],gi)=>{yy+=sz*0.5;if(draw){font(sz+1.5,true);doc.text(A(h),M,yy)}yy+=sz*1.6;
-    items.forEach((x,i)=>{n++;const on=!!ticks[key(gi,i)];if(on)d++;font(sz,false);const ln=doc.splitTextToSize(A(x),CW-20);
+   list.forEach(([h,items,fl],gi)=>{if(c.none&&fl&&items.every((_,i)=>fl[i]))return;yy+=sz*0.5;if(draw){font(sz+1.5,true);doc.text(A(h),M,yy)}yy+=sz*1.6;
+    items.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;const on=!!ticks[key(gi,i)];if(on)d++;font(sz,false);const ln=doc.splitTextToSize(A(x),CW-20);
      if(draw){const bx=sz*0.95;doc.setDrawColor(90);doc.setLineWidth(.8);doc.rect(M,yy-bx+1,bx,bx);
       if(on){doc.setDrawColor(14,122,79);doc.setLineWidth(1.6);doc.line(M+bx*.2,yy-bx*.45+1,M+bx*.45,yy-bx*.15+1);doc.line(M+bx*.45,yy-bx*.15+1,M+bx*.9,yy-bx*.8+1)}
       font(sz,false,on?[93,101,107]:undefined);doc.text(ln,M+18,yy,{lineHeightFactor:1.25})}
      yy+=ln.length*lh+sz*0.5});yy+=sz*0.3});return{h:yy,n,d}};
   lists.forEach(([title,list,ticks,key,tally],li)=>{if(li)doc.addPage();
    let sz=9.5;while(sz>7&&clLayout(list,sz,false,ticks,key).h>BOT)sz-=0.25;
-   font(8.5,false,[93,101,107]);{const hl=doc.splitTextToSize(A(`Report ${st.id} · ${t.name||'Custom truck'} with ${r.name||'custom trailer'}`),CW-110);doc.text(hl[0]+(hl.length>1?'...':''),M,M-8)}
+   font(8.5,false,[93,101,107]);{const hl=doc.splitTextToSize(A(`Report ${st.id} · ${t.name||'Custom truck'}${c.none?', no trailer':' with '+(r.name||'custom trailer')}`),CW-110);doc.text(hl[0]+(hl.length>1?'...':''),M,M-8)}
    doc.text(lists.length>1?(li?'Checklist sheet: back':'Checklist sheet: front'):'Checklist sheet',PW-M,M-8,{align:'right'});
    font(16,true);doc.text(A(title),M,M+14);doc.setDrawColor(255,200,30);doc.setLineWidth(2);doc.line(M,M+21,M+CW,M+21);
    const res=clLayout(list,sz,true,ticks,key);y=Math.max(res.h+6,BOT+6);
@@ -723,7 +790,7 @@ $('#pdfGo').onclick=async()=>{const m=$('#pdfMsg'),b=$('#pdfGo');b.disabled=true
  try{const{blob,name}=await buildPdf();const res=await DL.save({filename:name,data:blob});m.textContent=res.status==='delivered'?'PDF sent.':'PDF saved: '+name}
  catch(e){const code=e&&e.code;m.textContent=code==='declined'?'Save cancelled.':code==='rate_limited'?'A save prompt is already open. Try again in a moment.':code==='host_unavailable'?'This app can\'t save files. Open the planner in a browser or on a computer to save the PDF.':'The PDF couldn\'t be saved'+(code?' ('+code+')':'')+'. You can copy the report as text instead.'}
  finally{b.disabled=false}};
-$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;CHECK.forEach(([h,l],g)=>l.forEach((x,i)=>{n++;if(S.check[ckKey(g,i)])d++}));
+$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;CHECK.forEach(([h,l,fl],g)=>l.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;if(S.check[ckKey(g,i)])d++}));
  const txt=`TOW RIG REPORT ${st.id}\nCreated ${st.txt} (${st.tz})\n${verdict(checks(c))[0]}\n`+[['Prepared for',mt.name],['Rental',mt.rent],['Reservation',mt.res],['Truck unit',mt.truck],['Trailer unit',mt.trailer],['Pickup',mt.pick],['Return',mt.ret],['Notes',mt.notes]].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')+'\n\n'+summaryText(c)+(lastStates?`\n\nRoute: ${lastStates.states.join(' > ')} (~${fmt(lastStates.mi)} mi)`:'')+`\nChecklist: ${d} of ${n} checked`;
  copyText(txt,e.target,'Copy report as text')};
 
@@ -736,17 +803,17 @@ function bulkItem(zone,yd){const B=S.bulk,dens=MATS[B.m][1+(+B.wet)],g=geo(),vol
  let L=vol/(zW*Math.max(.25,B.depth));L=Math.min(zL,Math.max(.5,Math.round(L*4)/4));const depth=vol/(zW*L);
  return{name:`${yd} yd ${MATS[B.m][0].split(' (')[0].split(' /')[0].toLowerCase()}`,w:Math.round(yd*dens),L,W:Math.round(zW*4)/4,pile:{m:+B.m,wet:+B.wet,yd,depth},zone:'stage',u:0,y:0,id:-1}}
 function placeBulk(it,zone,g){if(zone==='trailer'){const tg=range()[2]/100;place(it,clamp(g.hitchX+(g.axleX-g.hitchX)*(1-tg),g.boxFront+it.L/2,g.boxEnd-it.L/2),0,g)}else place(it,g.bedFront+it.L/2+.1,0,g)}
-function maxYards(zone){const g=geo();if(zone==='bed'&&g.bedLen<=0)return 0;const base=compute(),bad0=checks(base).some(x=>x[0]==='bad'&&x[2]==='rating');if(bad0)return 0;
+function maxYards(zone){const g=geo();if(zone==='bed'&&g.bedLen<=0||zone==='trailer'&&g.none)return 0;const base=compute(),bad0=checks(base).some(x=>x[0]==='bad'&&x[2]==='rating');if(bad0)return 0;
  let lo=0,hi=40;for(let k=0;k<24;k++){const mid=(lo+hi)/2,it=bulkItem(zone,mid);placeBulk(it,zone,g);const c=compute({items:S.items.concat([it])});
   const ok=it.zone===zone&&!checks(c).some(x=>x[0]==='bad'&&x[2]==='rating')&&it.pile.depth<=Math.max(S.bulk.depth*1.6,2.5);if(ok)lo=mid;else hi=mid}return Math.floor(lo*4)/4}
-function limitWhy(zone,yd){const g=geo();if(zone==='bed'&&g.bedLen<=0)return'';const base=compute();const b0=checks(base).find(x=>x[0]==='bad'&&x[2]==='rating');if(b0)return'The rig already fails a rating: '+b0[1];
+function limitWhy(zone,yd){const g=geo();if(zone==='bed'&&g.bedLen<=0||zone==='trailer'&&g.none)return'';const base=compute();const b0=checks(base).find(x=>x[0]==='bad'&&x[2]==='rating');if(b0)return'The rig already fails a rating: '+b0[1];
  const it=bulkItem(zone,yd+.25);placeBulk(it,zone,g);const x=checks(compute({items:S.items.concat([it])})).find(x=>x[0]==='bad'&&x[2]==='rating');return x?'Next ¼ yd fails: '+x[1]:it.pile.depth>Math.max(S.bulk.depth*1.6,2.5)?'Limited by space at this pile depth.':''}
-function renderBulk(){const B=S.bulk,m=MATS[B.m],dens=m[1+(+B.wet)],w=B.yd*dens,g=geo(),it=bulkItem('trailer',B.yd),mt=maxYards('trailer'),mb=maxYards('bed');
+function renderBulk(){const B=S.bulk,m=MATS[B.m],dens=m[1+(+B.wet)],w=B.yd*dens,g=geo(),it=bulkItem(g.none?'bed':'trailer',B.yd),mt=maxYards('trailer'),mb=maxYards('bed');
  $('#bOut').innerHTML=`<div class="stat"><span>Weight</span><b>${fmt(w)} lb</b><span>${(w/2000).toFixed(2)} tons at ${fmt(dens)} lb/yd³</span></div>
 <div class="stat"><span>Volume</span><b>${fmt(B.yd*27)} ft³</b><span>${B.yd} cubic yard${B.yd==1?'':'s'}</span></div>
-<div class="stat"><span>Footprint on this trailer</span><b>${it.L}′ × ${it.W}′</b><span>${it.pile.depth>B.depth+.05?`heaped ${it.pile.depth.toFixed(1)} ft deep: the deck is too short for ${B.depth} ft`:`at ${B.depth} ft deep`}</span></div>
-<div class="stat"><span>Most this trailer can take</span><b class="${mt>=B.yd?'ok':'bad'}">${mt} yd</b><span>${fmt(mt*dens)} lb within every rating. ${esc(limitWhy('trailer',mt))}</span></div>
-<div class="stat"><span>Most the truck bed can take</span><b class="${mb>=B.yd?'ok':'bad'}">${g.bedLen>0?mb+' yd':'n/a'}</b><span>${g.bedLen>0?fmt(mb*dens)+' lb with the trailer hitched as loaded. '+esc(limitWhy('bed',mb)):'no bed or cargo area'}</span></div>`}
+<div class="stat"><span>Footprint ${g.none?'in the bed':'on this trailer'}</span><b>${it.L}′ × ${it.W}′</b><span>${it.pile.depth>B.depth+.05?`heaped ${it.pile.depth.toFixed(1)} ft deep: the deck is too short for ${B.depth} ft`:`at ${B.depth} ft deep`}</span></div>
+<div class="stat"><span>Most this trailer can take</span>${g.none?'<b>n/a</b><span>No trailer selected</span>':`<b class="${mt>=B.yd?'ok':'bad'}">${mt} yd</b><span>${fmt(mt*dens)} lb within every rating. ${esc(limitWhy('trailer',mt))}</span>`}</div>
+<div class="stat"><span>Most the truck bed can take</span><b class="${mb>=B.yd?'ok':'bad'}">${g.bedLen>0?mb+' yd':'n/a'}</b><span>${g.bedLen>0?fmt(mb*dens)+' lb'+(g.none?' with no trailer. ':' with the trailer hitched as loaded. ')+esc(limitWhy('bed',mb)):'no bed or cargo area'}</span></div>`}
 function addBulk(zone){const g=geo(),it=bulkItem(zone,S.bulk.yd);it.id=uid++;placeBulk(it,zone,g);S.items.push(it);sel=it.id;if(zone==='trailer')balanceList(S.items,S.truck,S.trailer);save();render();openSec($('#plan'));$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
 $('#bMat').onchange=e=>{S.bulk.m=+e.target.value;save();renderBulk()};$('#bWet').onchange=e=>{S.bulk.wet=+e.target.value;save();renderBulk()};
 $('#bYd').oninput=e=>{S.bulk.yd=Math.max(.25,+e.target.value||.25);save();renderBulk()};$('#bDepth').oninput=e=>{S.bulk.depth=Math.max(.25,+e.target.value||1.5);save();renderBulk()};
@@ -761,13 +828,13 @@ function init(){truckOpts('');trailerOpts();$('#qPeople').value=S.cab.n;
  $('#rFrom').value=S.route.from;$('#rVia').value=S.route.via;$('#rTo').value=S.route.to;$('#rMph').value=S.route.mph;$('#rMpg').value=S.route.mpg;
  $('#fTruckOn').checked=S.find.truck;$('#fTrailerOn').checked=S.find.trailer;$('#fTruckCat').value=S.find.cat;$('#fSameType').checked=S.find.same;$('#fStaged').checked=S.find.staged;
  META.forEach(([id,k])=>{$('#'+id).value=S.meta[k]||''});$('#rDays').value=S.rent.days;$('#rTrip').value=S.rent.trip;$('#rMiles').value=S.rent.miles;$('#rProt').checked=S.rent.prot;$('#bMat').value=S.bulk.m;$('#bWet').value=S.bulk.wet;$('#bYd').value=S.bulk.yd;$('#bDepth').value=S.bulk.depth;$('#showDims').checked=S.showDims;$('#pCheck').checked=S.pdf.check;$('#pLaws').checked=S.pdf.laws;$('#pPlan').checked=S.pdf.plan;$('#pRig').checked=S.pdf.rig;$('#gPref').value=S.rig.pref;$('#gAnc').value=S.rig.anc;$('#gUnm').checked=S.rig.unm;$('#gShow').checked=S.rig.show;
- buildForms();normalize();truckInfo();renderChecklist();renderRigCheck();render();renderRoute();renderRent();pdfUI()}
+ buildForms();normalize();truckInfo();trailerUI();renderChecklist();renderRigCheck();render();renderRoute();renderRent();pdfUI()}
 // ---------- my saved trailers ----------
 const cleanName=n=>(n||'My trailer').replace(/ \(edited\)$/,'');
 let myDel=null;
 function renderMy(){const r=S.trailer,isMy=S.trailerP.startsWith('my-'),cur=isMy?MY.find(t=>t.id===S.trailerP):null;
  $('#myTr').innerHTML=`<h4>My saved trailers</h4><p class="hint" style="margin:0 0 8px">Edit any field above, name it and save it. Saved trailers appear in the trailer list under "My saved trailers", stay on this device (they survive Start over) and can be exported to use in another browser or the offline file.</p>
-<div class="row2"><label>Name<input id="myName" value="${esc(cleanName(r.name))}" maxlength="60"></label>${isMy?`<button id="myUpd" class="pri"${r.dirty?'':' disabled'}>Update "${esc(cur?cur.name:'')}"</button><button id="myNew">Save as new</button>`:`<button id="myNew" class="pri">Save to my trailers</button>`}</div>
+${noTr(r)?'<p class="hint" style="margin:0">No trailer selected. Use one of your saved trailers below, or pick a trailer to edit and save it.</p>':`<div class="row2"><label>Name<input id="myName" value="${esc(cleanName(r.name))}" maxlength="60"></label>${isMy?`<button id="myUpd" class="pri"${r.dirty?'':' disabled'}>Update "${esc(cur?cur.name:'')}"</button><button id="myNew">Save as new</button>`:`<button id="myNew" class="pri">Save to my trailers</button>`}</div>`}
 ${isMy&&r.dirty?'<p class="warn" style="margin:6px 0 0;font-size:14px">Unsaved changes to this saved trailer.</p>':''}
 ${MY.length?`<ul>${MY.map(t=>`<li class="${t.id===S.trailerP?'cur':''}"><span><b>${esc(t.name)}</b>${({bp:'Bumper pull',fw:'Fifth wheel',gn:'Gooseneck'})[t.type]} · ${t.len}×${t.wid} ft · ${fmt(t.dry)} lb empty · GVWR ${fmt(t.gvwr)} lb</span><button data-my-use="${t.id}">${t.id===S.trailerP?'In use':'Use'}</button><button data-my-del="${t.id}">${myDel===t.id?'Tap again to delete':'Delete'}</button></li>`).join('')}</ul>`:''}
 <div class="btns"><button id="myExp"${MY.length?'':' disabled'}>Export saved trailers</button><label class="btnlike"><input type="file" id="myImp" accept=".json,application/json" hidden>Import…</label><span id="myMsg" class="hint"></span></div>`}

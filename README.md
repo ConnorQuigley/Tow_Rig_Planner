@@ -38,11 +38,13 @@ js/db.js                       Database layer: loads SQLite, reads the library, 
 js/app.js                      Planner logic (calculations, load plan, rigging, route, rentals, PDF)
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
+db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
 data/towplanner.sqlite         Built reference database (generated from db/, committed for hosting)
 data/tow-rig-planner-database.xlsx  Spreadsheet read-out of the library (not used by the app)
 offline/tow-rig-planner-offline.html  Single-file offline build (generated)
 tools/build-db.mjs             Builds data/towplanner.sqlite and checks foreign keys and sanity rules
 tools/build-offline.mjs        Builds the offline file with everything inlined
+tools/stamp.mjs                Adds content-hash version tags to the asset links in index.html
 tools/serve.mjs                Local static server
 vendor/                        sql.js 1.10.3 and jsPDF 2.5.1 (with their licenses)
 ```
@@ -68,8 +70,8 @@ Views `v_trucks` and `v_trailers` join in category labels and derived values. Tr
 
 ### Changing the data
 
-1. Edit `db/seed.sql` (or `db/schema.sql`).
-2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks) and the offline file.
+1. Edit `db/seed.sql`, `db/seed_dimensions.sql` (or `db/schema.sql`).
+2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks), stamps version tags on the CSS, JS and database links in `index.html` so browsers don't mix new and cached files, and rebuilds the offline file. After editing only `css/` or `js/`, run `npm run stamp && npm run build:offline`.
 3. Commit the `db/` changes together with the rebuilt files.
 
 ## Data and accuracy

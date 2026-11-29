@@ -46,6 +46,11 @@ CREATE TABLE trucks (
   front_pct   REAL NOT NULL,        -- share of curb weight on the steer axle, %
   dually      INTEGER NOT NULL DEFAULT 0 CHECK (dually IN (0,1)),
   box_body    INTEGER NOT NULL DEFAULT 0 CHECK (box_body IN (0,1)),
+  bed_width_in  REAL NOT NULL DEFAULT 0,  -- bed / cargo floor width, wall to wall
+  wheelwell_in  REAL NOT NULL DEFAULT 0,  -- width between the wheel wells (= bed width on a flat floor)
+  body_width_in REAL NOT NULL DEFAULT 0,  -- body or cab width without mirrors (drawing scale)
+  cab_back_in   REAL,                     -- front axle to back of cab (box trucks and chassis cabs)
+  cab_over      INTEGER NOT NULL DEFAULT 0 CHECK (cab_over IN (0,1)),  -- cab sits over the engine (no hood)
   gvwr_class  TEXT NOT NULL,        -- FHWA class: 1, 2a, 2b, 3 ... 8
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
@@ -55,7 +60,7 @@ CREATE INDEX trucks_category ON trucks(category);
 -- Which figures on a truck are estimates rather than published specs.
 CREATE TABLE truck_estimated_fields (
   truck_id TEXT NOT NULL REFERENCES trucks(id) ON DELETE CASCADE,
-  field    TEXT NOT NULL CHECK (field IN ('curb','gvwr','gcwr','tow','fw','tw','fawr','rawr','wb','bed','oh','fp')),
+  field    TEXT NOT NULL CHECK (field IN ('curb','gvwr','gcwr','tow','fw','tw','fawr','rawr','wb','bed','oh','fp','bedw','wellw')),
   PRIMARY KEY (truck_id, field)
 );
 
@@ -218,6 +223,7 @@ CREATE TABLE checklist_items (
   section_id INTEGER NOT NULL REFERENCES checklist_sections(id) ON DELETE CASCADE,
   text       TEXT NOT NULL,
   sort_order INTEGER NOT NULL,
+  needs_trailer INTEGER NOT NULL DEFAULT 0 CHECK (needs_trailer IN (0,1)),  -- hidden when not towing
   UNIQUE (section_id, sort_order)
 );
 

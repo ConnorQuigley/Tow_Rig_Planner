@@ -2,8 +2,8 @@
 BEGIN;
 
 INSERT INTO db_info (key, value) VALUES
- ('schema_version', '1'),
- ('data_version', '2026.11'),
+ ('schema_version', '2'),
+ ('data_version', '2026.12'),
  ('units', 'lb, ft (wheelbase and overhang in inches)');
 
 INSERT INTO data_sources (code, label) VALUES

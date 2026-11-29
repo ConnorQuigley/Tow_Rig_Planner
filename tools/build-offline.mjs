@@ -9,7 +9,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p, enc = 'utf8') => fs.readFileSync(path.join(root, p), enc);
 const inlineScript = (code) => `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`;
 
-let html = read('index.html');
+// version tags added by tools/stamp.mjs aren't needed once everything is inlined
+let html = read('index.html').replace(/\?v=[0-9a-f]+"/g, '"').replace(/ data-db-version="[0-9a-f]*"/, '');
 const swap = (tag, replacement) => {
   if (!html.includes(tag)) throw new Error(`index.html is missing: ${tag}`);
   html = html.replace(tag, () => replacement);
