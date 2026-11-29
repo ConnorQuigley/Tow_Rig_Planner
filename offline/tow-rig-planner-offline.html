@@ -164,6 +164,23 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 .site-foot .sec-b{display:grid;gap:12px}
 .sec-b[hidden]:not([hidden="until-found"]){display:none!important}
 .off{opacity:.5}
+/* header buttons that open the details and finder drawers under the banner */
+.drawer-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.drawer-btns button{flex:1 1 220px}
+.drawer-btns button.on,.drawer-btns button.pri.on{outline:2px solid var(--yel);outline-offset:2px}
+.drawer-btns button[aria-expanded]::after,.big-btn::after{content:"";display:inline-block;width:8px;height:8px;margin-left:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.drawer-btns button[aria-expanded="true"]::after,.big-btn[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
+.drawer{border-top:1px solid var(--line);padding-top:clamp(20px,3vw,36px);padding-bottom:clamp(20px,3vw,36px)}
+.drawer-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.drawer-h h2{margin-bottom:6px}.drawer-x{flex:none;min-height:36px;padding:4px 12px;font-size:14px}
+.drawer[hidden],.lpanel[hidden]{display:none!important}
+/* loose loads: a large button under "Add cargo" that opens the panel in place */
+.big-btn{display:flex;flex-wrap:wrap;align-items:center;width:100%;margin-top:10px;padding:12px 16px;text-align:left;min-height:56px;font-size:17px}
+.big-btn span{font-weight:800}.big-btn small{flex:1 0 100%;order:3;font-size:13px;font-weight:400;color:#aab3b9;margin-top:2px}
+.road .big-btn[aria-expanded="true"]{border-color:var(--yel);border-bottom-left-radius:0;border-bottom-right-radius:0}
+.lpanel{background:#1a1e21;border:1px solid var(--yel);border-top:0;border-radius:0 0 10px 10px;padding:14px 16px 16px}
+.lpanel h3{margin-bottom:4px}.lpanel .sub{color:#aab3b9;font-size:14px;margin-bottom:12px}
+.road .stat{background:var(--asph2);color:#eef0f1}.road .stat span{color:#aab3b9}
+@media(prefers-reduced-motion:reduce){.drawer-btns button::after,.big-btn::after{transition:none}}
+@media print{.drawer-btns,.big-btn,.drawer-x{display:none}}
 </style>
 </head>
 <body>
@@ -188,8 +205,38 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <label>People in the cab (incl. driver)<input id="qPeople" type="number" min="0" max="6" inputmode="numeric"></label>
 </div>
 <div id="tInfo" class="hint"></div>
+<div class="drawer-btns"><button type="button" class="pri" data-drawer="details" aria-controls="details" aria-expanded="false">View or edit truck and trailer</button><button type="button" data-drawer="finder" aria-controls="finder" aria-expanded="false">Find the ideal setup</button></div>
 <div class="sec-all"><span class="hint">Sections:</span><button id="secOpen" type="button">Expand all</button><button id="secClose" type="button">Collapse all</button></div>
 </div></header>
+
+<section class="band bg-card drawer" id="details" hidden><div class="wrap">
+<div class="drawer-h"><h2>Truck, trailer and cab details</h2><button type="button" class="drawer-x" data-drawer-close>Close</button></div>
+<p class="sub">Every field can be edited. Fields marked <b class="warn">est.</b> are estimates, not published specs for that configuration. Your door-jamb sticker, owner's manual and trailer VIN plate always win.</p>
+<div class="two">
+<div class="card bg-page"><h3>Truck</h3><label class="sw fs-15"><input type="checkbox" class="rentT">I'm renting the tow vehicle</label><div class="grid" id="fTruck"></div></div>
+<div class="card bg-page"><h3>Trailer</h3><label class="sw fs-15"><input type="checkbox" class="rentR">I'm renting the trailer</label><div class="grid" id="fTrailer"></div><div id="myTr" class="mytr"></div></div>
+<div class="card bg-page"><h3>Cab, bed and hitch</h3><div class="grid" id="fCab"></div>
+<p class="hint">A weight-distribution hitch (WDH) shifts tongue load back onto the steer axle and the trailer axles. Most guidance (including SAE J2807) targets restoring at least half of the front-axle weight the tongue removed.</p></div>
+</div></div></section>
+
+<section class="band bg-card drawer" id="finder" hidden><div class="wrap">
+<div class="drawer-h"><h2>Find the ideal setup for this load</h2><button type="button" class="drawer-x" data-drawer-close>Close</button></div>
+<p class="sub">Turn on either finder. It tests every truck or trailer in the library against the load you've built above and ranks the ones that pass every rating with room to spare. Smaller, lighter-duty options rank first when they do the job.</p>
+<div class="two">
+<div class="card">
+<label class="sw"><input type="checkbox" id="fTruckOn">Find the ideal truck</label>
+<div class="grid mt-6"><label>Consider<select id="fTruckCat"><option value="all">All vehicles</option><option value="personal">Personal use (Class 1–3, no commercial trucks)</option><option value="pickup">Pickups only</option><option value="suvs">SUVs and crossovers only</option><option value="cuv">Compact SUVs</option><option value="msuv">Midsize unibody SUVs</option><option value="bof">Body-on-frame SUVs</option><option value="mid">Midsize pickups</option><option value="half">Half-ton pickups</option><option value="hd">3/4-ton HD</option><option value="drw">1-ton / 450</option><option value="van">Vans</option><option value="com">Medium-duty commercial</option></select></label></div>
+<div id="fTruckOut" class="res"></div>
+</div>
+<div class="card">
+<label class="sw"><input type="checkbox" id="fTrailerOn">Find the ideal trailer</label>
+<label class="chk"><input type="checkbox" id="fSameType">Keep the current hitch style (bumper pull, fifth wheel or gooseneck)</label>
+<label class="chk"><input type="checkbox" id="fStaged">Include staged items in the load</label>
+<div id="fTrailerOut" class="res"></div>
+</div>
+</div>
+<p class="hint">The trailer finder looks at cargo, car-hauler, utility, dump and flatbed trailers (boat trailers only when the load is a boat, horse and stock trailers only when it's live animals); campers aren't suggested for cargo. Ranking: <b>Best fit</b> uses no more than 80% of any rating; <b>Good</b> stays under 92%; <b>Tight</b> passes with little margin. Trailers are test-packed with the heaviest items forward, then balanced to the target tongue weight.</p>
+</div></section>
 
 <section class="band road" id="planner"><div class="wrap">
 <h2>Load plan and weigh ticket</h2>
@@ -200,6 +247,19 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <label>Add cargo<select id="addSel"></select></label>
 <button id="addT" class="pri">Add to trailer</button><button id="addB">Add to bed</button>
 <button id="bal" title="Slide trailer cargo fore or aft to hit the target tongue weight">Auto-balance</button><button id="unov" title="Move overlapping items to the nearest open spot">Un-overlap</button>
+</div>
+<button type="button" id="bulkBtn" class="big-btn" aria-controls="bulk" aria-expanded="false"><span>Loose loads by the yard</span><small>Mulch, loam, stone, sand and gravel: weight, coverage and the most this rig can carry</small></button>
+<div id="bulk" class="lpanel" role="region" aria-label="Loose loads by the yard" hidden>
+<p class="sub">Mulch, loam, stone and sand are sold by the cubic yard but your truck and trailer are rated by weight. Pick the material and amount to see what it weighs, how much of the deck it covers, and the most you can legally carry with this rig.</p>
+<div class="grid">
+<label>Material<select id="bMat"></select></label>
+<label>Moisture<select id="bWet"><option value="0">Dry</option><option value="1" selected>Typical</option><option value="2">Wet / rained on</option></select></label>
+<label>Cubic yards<input id="bYd" type="number" min="0.25" step="0.25" inputmode="decimal"></label>
+<label>Pile depth <small>(ft, about the side height)</small><input id="bDepth" type="number" min="0.5" step="0.25" inputmode="decimal"></label>
+</div>
+<div class="bulk-out" id="bOut"></div>
+<div class="btns"><button class="pri" id="bAddT">Load onto trailer</button><button id="bAddB">Load into truck bed</button><button id="bMaxT">Most the trailer can take</button><button id="bMaxB">Most the bed can take</button></div>
+<p class="hint">Weights are typical loose (uncompacted) values; wet material can weigh 20–25% more. When the yard sells by the ton or weighs your load, use that number instead.</p>
 </div>
 <label class="chk on-road"><input type="checkbox" id="showDims">Show measurements on every item (the selected item always shows them)</label>
 <div id="sel"></div>
@@ -221,64 +281,6 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 </div>
 </div></div></section>
 
-<section class="band bg-card" id="bulk"><div class="wrap">
-<h2>Loose loads by the yard</h2>
-<p class="sub">Mulch, loam, stone and sand are sold by the cubic yard but your truck and trailer are rated by weight. Pick the material and amount to see what it weighs, how much of the deck it covers, and the most you can legally carry with this rig.</p>
-<div class="grid">
-<label>Material<select id="bMat"></select></label>
-<label>Moisture<select id="bWet"><option value="0">Dry</option><option value="1" selected>Typical</option><option value="2">Wet / rained on</option></select></label>
-<label>Cubic yards<input id="bYd" type="number" min="0.25" step="0.25" inputmode="decimal"></label>
-<label>Pile depth <small>(ft, about the side height)</small><input id="bDepth" type="number" min="0.5" step="0.25" inputmode="decimal"></label>
-</div>
-<div class="bulk-out" id="bOut"></div>
-<div class="btns"><button class="pri" id="bAddT">Load onto trailer</button><button id="bAddB">Load into truck bed</button><button id="bMaxT">Most the trailer can take</button><button id="bMaxB">Most the bed can take</button></div>
-<p class="hint">Weights are typical loose (uncompacted) values; wet material can weigh 20–25% more. When the yard sells by the ton or weighs your load, use that number instead.</p>
-</div></section>
-
-<section class="band" id="finder"><div class="wrap">
-<h2>Find the ideal setup for this load</h2>
-<p class="sub">Turn on either finder. It tests every truck or trailer in the library against the load you've built above and ranks the ones that pass every rating with room to spare. Smaller, lighter-duty options rank first when they do the job.</p>
-<div class="two">
-<div class="card">
-<label class="sw"><input type="checkbox" id="fTruckOn">Find the ideal truck</label>
-<div class="grid mt-6"><label>Consider<select id="fTruckCat"><option value="all">All vehicles</option><option value="personal">Personal use (Class 1–3, no commercial trucks)</option><option value="pickup">Pickups only</option><option value="suvs">SUVs and crossovers only</option><option value="cuv">Compact SUVs</option><option value="msuv">Midsize unibody SUVs</option><option value="bof">Body-on-frame SUVs</option><option value="mid">Midsize pickups</option><option value="half">Half-ton pickups</option><option value="hd">3/4-ton HD</option><option value="drw">1-ton / 450</option><option value="van">Vans</option><option value="com">Medium-duty commercial</option></select></label></div>
-<div id="fTruckOut" class="res"></div>
-</div>
-<div class="card">
-<label class="sw"><input type="checkbox" id="fTrailerOn">Find the ideal trailer</label>
-<label class="chk"><input type="checkbox" id="fSameType">Keep the current hitch style (bumper pull, fifth wheel or gooseneck)</label>
-<label class="chk"><input type="checkbox" id="fStaged">Include staged items in the load</label>
-<div id="fTrailerOut" class="res"></div>
-</div>
-</div>
-<p class="hint">The trailer finder looks at cargo, car-hauler, utility, dump and flatbed trailers (boat trailers only when the load is a boat, horse and stock trailers only when it's live animals); campers aren't suggested for cargo. Ranking: <b>Best fit</b> uses no more than 80% of any rating; <b>Good</b> stays under 92%; <b>Tight</b> passes with little margin. Trailers are test-packed with the heaviest items forward, then balanced to the target tongue weight.</p>
-</div></section>
-
-<section class="band bg-card" id="details"><div class="wrap">
-<h2>Truck, trailer and cab details</h2>
-<p class="sub">Every field can be edited. Fields marked <b class="warn">est.</b> are estimates, not published specs for that configuration. Your door-jamb sticker, owner's manual and trailer VIN plate always win.</p>
-<div class="two">
-<div class="card bg-page"><h3>Truck</h3><label class="sw fs-15"><input type="checkbox" class="rentT">I'm renting the tow vehicle</label><div class="grid" id="fTruck"></div></div>
-<div class="card bg-page"><h3>Trailer</h3><label class="sw fs-15"><input type="checkbox" class="rentR">I'm renting the trailer</label><div class="grid" id="fTrailer"></div><div id="myTr" class="mytr"></div></div>
-<div class="card bg-page"><h3>Cab, bed and hitch</h3><div class="grid" id="fCab"></div>
-<p class="hint">A weight-distribution hitch (WDH) shifts tongue load back onto the steer axle and the trailer axles. Most guidance (including SAE J2807) targets restoring at least half of the front-axle weight the tongue removed.</p></div>
-</div></div></section>
-
-<section class="band" id="rent"><div class="wrap">
-<h2>Rent it: matching trucks and trailers</h2>
-<p class="sub">Turn on renting for the tow vehicle, the trailer or both. The planner matches your selection to what U-Haul, Penske, Budget, The Home Depot, Enterprise Truck Rental, United Rentals, Sunbelt, Herc, local trailer yards and RV-sharing sites actually rent, checks each against your load, and estimates the cost for your rental days and miles.</p>
-<div class="grid">
-<label class="sw"><input type="checkbox" class="rentT">Rent the tow vehicle</label>
-<label class="sw"><input type="checkbox" class="rentR">Rent the trailer</label>
-<label>Rental days <small>(0.5 = 4 hours)</small><input id="rDays" type="number" min="0.5" step="0.5" inputmode="decimal"></label>
-<label>Trip<select id="rTrip"><option value="local">Local, back to the same location</option><option value="round">Round trip on the planned route</option><option value="oneway">One way to the destination</option></select></label>
-<label>Miles you'll drive the rental<input id="rMiles" type="number" min="0" step="10" inputmode="numeric"></label>
-</div>
-<label class="chk"><input type="checkbox" id="rProt">Add damage protection (about $15 a day per rented vehicle or trailer, varies by company)</label>
-<div id="rentOut"></div>
-<p class="hint">Prices are published starting rates and typical local quotes from 2025–2026; taxes, environmental fees, deposits, fuel and weekend or seasonal demand pricing are extra and vary by location. One-way rentals are priced by route and date, so follow the quote links for those.</p>
-</div></section>
-
 <section class="band bg-card" id="rig"><div class="wrap">
 <h2>Rigging and tie-downs</h2>
 <p class="sub">A tie-down plan for every item on the trailer or in the bed: how many straps or chains, what size and rating, and where they go. Counts and ratings follow the federal cargo securement rules (49 CFR 393.100–393.136, the North American Cargo Securement Standard) and the web-strap industry standard (WSTDA T-1). Change an item's size, weight or position on the plan and this updates.</p>
@@ -299,7 +301,22 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <p class="hint">How the numbers work: the total credited WLL must be at least half the item's weight (393.106). Direct tie-downs count half their WLL; over-the-top straps to the opposite side count in full. Minimum count is 1 for items up to 5 ft and 1,100 lb, 2 up to 10 ft, plus 1 per extra 10 ft (393.110). The DOT rules are written for commercial vehicles; for personal towing they're the best published standard, and state unsecured-load laws apply to everyone.</p>
 </div></section>
 
-<section class="band" id="route"><div class="wrap">
+<section class="band" id="rent"><div class="wrap">
+<h2>Rent it: matching trucks and trailers</h2>
+<p class="sub">Turn on renting for the tow vehicle, the trailer or both. The planner matches your selection to what U-Haul, Penske, Budget, The Home Depot, Enterprise Truck Rental, United Rentals, Sunbelt, Herc, local trailer yards and RV-sharing sites actually rent, checks each against your load, and estimates the cost for your rental days and miles.</p>
+<div class="grid">
+<label class="sw"><input type="checkbox" class="rentT">Rent the tow vehicle</label>
+<label class="sw"><input type="checkbox" class="rentR">Rent the trailer</label>
+<label>Rental days <small>(0.5 = 4 hours)</small><input id="rDays" type="number" min="0.5" step="0.5" inputmode="decimal"></label>
+<label>Trip<select id="rTrip"><option value="local">Local, back to the same location</option><option value="round">Round trip on the planned route</option><option value="oneway">One way to the destination</option></select></label>
+<label>Miles you'll drive the rental<input id="rMiles" type="number" min="0" step="10" inputmode="numeric"></label>
+</div>
+<label class="chk"><input type="checkbox" id="rProt">Add damage protection (about $15 a day per rented vehicle or trailer, varies by company)</label>
+<div id="rentOut"></div>
+<p class="hint">Prices are published starting rates and typical local quotes from 2025–2026; taxes, environmental fees, deposits, fuel and weekend or seasonal demand pricing are extra and vary by location. One-way rentals are priced by route and date, so follow the quote links for those.</p>
+</div></section>
+
+<section class="band bg-card" id="route"><div class="wrap">
 <h2>Route and state laws</h2>
 <p class="sub">Enter a city ("Denver, CO"), or just a state. The planner estimates which states your route crosses and checks each one's trailer-brake rule against your loaded trailer.</p>
 <div class="grid">
@@ -314,7 +331,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div id="rOut"></div>
 </div></section>
 
-<section class="band bg-card" id="checklist"><div class="wrap">
+<section class="band" id="checklist"><div class="wrap">
 <h2>Pre-trip gear checklist</h2>
 <p class="sub">Tick items off at pickup or before you leave. Your ticks are saved on this device and can go into the PDF report with a sign-off line, which helps when you return a rental.</p>
 <div id="clProg"></div>
@@ -322,7 +339,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="btns"><button id="clReset">Clear all ticks</button></div>
 </div></section>
 
-<section class="band" id="rigcheck"><div class="wrap">
+<section class="band bg-card" id="rigcheck"><div class="wrap">
 <h2>Rigging checklist</h2>
 <p class="sub">Inspection, tie-down and on-road checks. Ticks are saved on this device and can go into the PDF report.</p>
 <div id="rcProg"></div>
@@ -330,7 +347,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="btns"><button id="rcReset">Clear all ticks</button></div>
 </div></section>
 
-<section class="band bg-card" id="report"><div class="wrap">
+<section class="band" id="report"><div class="wrap">
 <h2>PDF report</h2>
 <p class="sub">A dated record of the rig, the load plan, every weight against its rating and any warnings. Useful at a rental counter, for an employer, or to keep with the trip paperwork. The date, time and time zone are stamped when you create it.</p>
 <div class="grid">
@@ -354,7 +371,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band" id="practices"><div class="wrap">
+<section class="band bg-card" id="practices"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>
@@ -2369,7 +2386,7 @@ let secClosed=[];try{secClosed=JSON.parse(localStorage.getItem(SEC_KEY)||'[]')}c
 function setSec(o,open,keep){o.btn.setAttribute('aria-expanded',open);o.el.classList.toggle('closed',!open);
  if(open)o.body.removeAttribute('hidden');else if('onbeforematch' in document.body)o.body.setAttribute('hidden','until-found');else o.body.hidden=true;
  if(!keep){secClosed=secs.filter(x=>x.el.classList.contains('closed')).map(x=>x.el.id);try{localStorage.setItem(SEC_KEY,JSON.stringify(secClosed))}catch(e){}}}
-function openSec(el){const o=secs.find(x=>x.el.contains(el));if(o&&o.el.classList.contains('closed'))setSec(o,true)}
+function openSec(el){const d=el&&el.closest&&el.closest('.drawer,.lpanel');if(d&&d.hidden)showPanel(d.id,true);const o=secs.find(x=>x.el.contains(el));if(o&&o.el.classList.contains('closed'))setSec(o,true)}
 document.querySelectorAll('section.band[id], footer.band[id]').forEach(el=>{const wrap=el.firstElementChild,h=wrap&&wrap.querySelector(':scope>h2');if(!h)return;
  const body=document.createElement('div');body.className='sec-b';body.id=el.id+'-body';while(h.nextSibling)body.appendChild(h.nextSibling);wrap.appendChild(body);
  const btn=document.createElement('button');btn.type='button';btn.className='sec-t';btn.setAttribute('aria-controls',body.id);
@@ -2377,6 +2394,15 @@ document.querySelectorAll('section.band[id], footer.band[id]').forEach(el=>{cons
  const o={el,btn,body};secs.push(o);setSec(o,!secClosed.includes(el.id),true);
  btn.addEventListener('click',()=>setSec(o,o.el.classList.contains('closed')));
  body.addEventListener('beforematch',()=>setSec(o,true))});
+// header drawers (truck/trailer details, ideal-setup finder) and the loose-loads panel: hidden until their button is pressed
+const PANEL_KEY='towplanner-panels';let panelsOpen=[];try{panelsOpen=JSON.parse(localStorage.getItem(PANEL_KEY)||'[]')}catch(e){}
+function showPanel(id,open){const el=document.getElementById(id);if(!el)return;el.hidden=!open;
+ document.querySelectorAll(`[aria-controls="${id}"]`).forEach(b=>{b.setAttribute('aria-expanded',open);b.classList.toggle('on',open)});
+ panelsOpen=[...document.querySelectorAll('.drawer,.lpanel')].filter(x=>!x.hidden).map(x=>x.id);try{localStorage.setItem(PANEL_KEY,JSON.stringify(panelsOpen))}catch(e){}}
+{const keep=panelsOpen.slice();document.querySelectorAll('.drawer,.lpanel').forEach(el=>showPanel(el.id,keep.includes(el.id)))}
+document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;showPanel(id,open);
+ if(open&&b.dataset.drawer)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
+document.querySelectorAll('[data-drawer-close]').forEach(b=>b.addEventListener('click',()=>{const d=b.closest('.drawer');showPanel(d.id,false);const t=document.querySelector(`[aria-controls="${d.id}"]`);if(t){t.focus({preventScroll:true});t.scrollIntoView({block:'nearest'})}}));
 $('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
 $('#secClose').onclick=()=>secs.forEach(o=>setSec(o,false));
 // links, a hash on load and printing all open the sections they need

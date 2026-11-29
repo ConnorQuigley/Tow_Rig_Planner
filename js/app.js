@@ -891,7 +891,7 @@ let secClosed=[];try{secClosed=JSON.parse(localStorage.getItem(SEC_KEY)||'[]')}c
 function setSec(o,open,keep){o.btn.setAttribute('aria-expanded',open);o.el.classList.toggle('closed',!open);
  if(open)o.body.removeAttribute('hidden');else if('onbeforematch' in document.body)o.body.setAttribute('hidden','until-found');else o.body.hidden=true;
  if(!keep){secClosed=secs.filter(x=>x.el.classList.contains('closed')).map(x=>x.el.id);try{localStorage.setItem(SEC_KEY,JSON.stringify(secClosed))}catch(e){}}}
-function openSec(el){const o=secs.find(x=>x.el.contains(el));if(o&&o.el.classList.contains('closed'))setSec(o,true)}
+function openSec(el){const d=el&&el.closest&&el.closest('.drawer,.lpanel');if(d&&d.hidden)showPanel(d.id,true);const o=secs.find(x=>x.el.contains(el));if(o&&o.el.classList.contains('closed'))setSec(o,true)}
 document.querySelectorAll('section.band[id], footer.band[id]').forEach(el=>{const wrap=el.firstElementChild,h=wrap&&wrap.querySelector(':scope>h2');if(!h)return;
  const body=document.createElement('div');body.className='sec-b';body.id=el.id+'-body';while(h.nextSibling)body.appendChild(h.nextSibling);wrap.appendChild(body);
  const btn=document.createElement('button');btn.type='button';btn.className='sec-t';btn.setAttribute('aria-controls',body.id);
@@ -899,6 +899,15 @@ document.querySelectorAll('section.band[id], footer.band[id]').forEach(el=>{cons
  const o={el,btn,body};secs.push(o);setSec(o,!secClosed.includes(el.id),true);
  btn.addEventListener('click',()=>setSec(o,o.el.classList.contains('closed')));
  body.addEventListener('beforematch',()=>setSec(o,true))});
+// header drawers (truck/trailer details, ideal-setup finder) and the loose-loads panel: hidden until their button is pressed
+const PANEL_KEY='towplanner-panels';let panelsOpen=[];try{panelsOpen=JSON.parse(localStorage.getItem(PANEL_KEY)||'[]')}catch(e){}
+function showPanel(id,open){const el=document.getElementById(id);if(!el)return;el.hidden=!open;
+ document.querySelectorAll(`[aria-controls="${id}"]`).forEach(b=>{b.setAttribute('aria-expanded',open);b.classList.toggle('on',open)});
+ panelsOpen=[...document.querySelectorAll('.drawer,.lpanel')].filter(x=>!x.hidden).map(x=>x.id);try{localStorage.setItem(PANEL_KEY,JSON.stringify(panelsOpen))}catch(e){}}
+{const keep=panelsOpen.slice();document.querySelectorAll('.drawer,.lpanel').forEach(el=>showPanel(el.id,keep.includes(el.id)))}
+document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;showPanel(id,open);
+ if(open&&b.dataset.drawer)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
+document.querySelectorAll('[data-drawer-close]').forEach(b=>b.addEventListener('click',()=>{const d=b.closest('.drawer');showPanel(d.id,false);const t=document.querySelector(`[aria-controls="${d.id}"]`);if(t){t.focus({preventScroll:true});t.scrollIntoView({block:'nearest'})}}));
 $('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
 $('#secClose').onclick=()=>secs.forEach(o=>setSec(o,false));
 // links, a hash on load and printing all open the sections they need

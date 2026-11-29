@@ -152,3 +152,20 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 .site-foot .sec-b{display:grid;gap:12px}
 .sec-b[hidden]:not([hidden="until-found"]){display:none!important}
 .off{opacity:.5}
+/* header buttons that open the details and finder drawers under the banner */
+.drawer-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.drawer-btns button{flex:1 1 220px}
+.drawer-btns button.on,.drawer-btns button.pri.on{outline:2px solid var(--yel);outline-offset:2px}
+.drawer-btns button[aria-expanded]::after,.big-btn::after{content:"";display:inline-block;width:8px;height:8px;margin-left:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.drawer-btns button[aria-expanded="true"]::after,.big-btn[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
+.drawer{border-top:1px solid var(--line);padding-top:clamp(20px,3vw,36px);padding-bottom:clamp(20px,3vw,36px)}
+.drawer-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.drawer-h h2{margin-bottom:6px}.drawer-x{flex:none;min-height:36px;padding:4px 12px;font-size:14px}
+.drawer[hidden],.lpanel[hidden]{display:none!important}
+/* loose loads: a large button under "Add cargo" that opens the panel in place */
+.big-btn{display:flex;flex-wrap:wrap;align-items:center;width:100%;margin-top:10px;padding:12px 16px;text-align:left;min-height:56px;font-size:17px}
+.big-btn span{font-weight:800}.big-btn small{flex:1 0 100%;order:3;font-size:13px;font-weight:400;color:#aab3b9;margin-top:2px}
+.road .big-btn[aria-expanded="true"]{border-color:var(--yel);border-bottom-left-radius:0;border-bottom-right-radius:0}
+.lpanel{background:#1a1e21;border:1px solid var(--yel);border-top:0;border-radius:0 0 10px 10px;padding:14px 16px 16px}
+.lpanel h3{margin-bottom:4px}.lpanel .sub{color:#aab3b9;font-size:14px;margin-bottom:12px}
+.road .stat{background:var(--asph2);color:#eef0f1}.road .stat span{color:#aab3b9}
+@media(prefers-reduced-motion:reduce){.drawer-btns button::after,.big-btn::after{transition:none}}
+@media print{.drawer-btns,.big-btn,.drawer-x{display:none}}
