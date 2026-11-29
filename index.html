@@ -74,34 +74,6 @@
 <p class="hint">Weights are typical loose (uncompacted) values; wet material can weigh 20–25% more. When the yard sells by the ton or weighs your load, use that number instead.</p>
 </div></section>
 
-<section class="band" id="rig"><div class="wrap">
-<h2>Rigging and tie-downs</h2>
-<p class="sub">A tie-down plan for every item on the trailer or in the bed: how many straps or chains, what size and rating, and where they go. Counts and ratings follow the federal cargo securement rules (49 CFR 393.100–393.136, the North American Cargo Securement Standard) and the web-strap industry standard (WSTDA T-1). Change an item's size, weight or position on the plan and this updates.</p>
-<div class="grid">
-<label>Tie-downs you'll use<select id="gPref"><option value="auto">Recommend for me</option></select></label>
-<label>Weakest anchor rating, lb <small>(blank if unknown)</small><input id="gAnc" type="number" min="0" step="100" inputmode="numeric" placeholder="e.g. 1500"></label>
-</div>
-<label class="chk"><input type="checkbox" id="gUnm">My straps have no WLL tag (use DOT default ratings)</label>
-<label class="chk"><input type="checkbox" id="gShow">Show straps and anchor points on the load plan</label>
-<div class="btns mt-4"><button id="gReset">Reset rigging options</button></div>
-<div id="gMode"></div>
-<h3 class="mt-22">Tie-down plan by item</h3>
-<div id="gOut"></div>
-<div id="gTarp"></div>
-<div id="gShop"></div>
-<details class="mt-16"><summary>Strap and chain ratings</summary><div class="scroll"><table class="stack"><thead><tr><th>Tie-down</th><th>Working load limit (tagged)</th><th>Break strength</th><th>DOT default if untagged</th></tr></thead><tbody id="gRef"></tbody></table></div>
-<p class="hint">Working load limit (WLL) is the most a tie-down should ever carry; for web straps it's one-third of the break strength. The lowest-rated part of the system (strap, hook, E-track fitting or anchor) sets the WLL. Retire a strap with cuts, burns, melted spots, broken stitching, knots or a missing tag (WSTDA, and the same removal criteria OSHA 1910.184 uses for slings).</p></details>
-<p class="hint">How the numbers work: the total credited WLL must be at least half the item's weight (393.106). Direct tie-downs count half their WLL; over-the-top straps to the opposite side count in full. Minimum count is 1 for items up to 5 ft and 1,100 lb, 2 up to 10 ft, plus 1 per extra 10 ft (393.110). The DOT rules are written for commercial vehicles; for personal towing they're the best published standard, and state unsecured-load laws apply to everyone.</p>
-</div></section>
-
-<section class="band bg-card" id="rigcheck"><div class="wrap">
-<h2>Rigging checklist</h2>
-<p class="sub">Inspection, tie-down and on-road checks. Ticks are saved on this device and can go into the PDF report.</p>
-<div id="rcProg"></div>
-<div class="cl" id="rcList"></div>
-<div class="btns"><button id="rcReset">Clear all ticks</button></div>
-</div></section>
-
 <section class="band" id="finder"><div class="wrap">
 <h2>Find the ideal setup for this load</h2>
 <p class="sub">Turn on either finder. It tests every truck or trailer in the library against the load you've built above and ranks the ones that pass every rating with room to spare. Smaller, lighter-duty options rank first when they do the job.</p>
@@ -131,21 +103,6 @@
 <p class="hint">A weight-distribution hitch (WDH) shifts tongue load back onto the steer axle and the trailer axles. Most guidance (including SAE J2807) targets restoring at least half of the front-axle weight the tongue removed.</p></div>
 </div></div></section>
 
-<section class="band"><div class="wrap">
-<h2>Route and state laws</h2>
-<p class="sub">Enter a city ("Denver, CO"), or just a state. The planner estimates which states your route crosses and checks each one's trailer-brake rule against your loaded trailer.</p>
-<div class="grid">
-<label>Start<input id="rFrom" list="cities" autocomplete="off"></label>
-<label>Via <small>(optional)</small><input id="rVia" list="cities" autocomplete="off"></label>
-<label>Destination<input id="rTo" list="cities" autocomplete="off"></label>
-<label>Average towing speed (mph)<input id="rMph" type="number" min="30" max="75"></label>
-<label>Towing fuel economy (mpg)<input id="rMpg" type="number" min="3" max="30" step="0.5"></label>
-</div>
-<datalist id="cities"></datalist>
-<div class="btns"><button class="pri" id="rGo">Plan route</button></div>
-<div id="rOut"></div>
-</div></section>
-
 <section class="band" id="rent"><div class="wrap">
 <h2>Rent it: matching trucks and trailers</h2>
 <p class="sub">Turn on renting for the tow vehicle, the trailer or both. The planner matches your selection to what U-Haul, Penske, Budget, The Home Depot, Enterprise Truck Rental, United Rentals, Sunbelt, Herc, local trailer yards and RV-sharing sites actually rent, checks each against your load, and estimates the cost for your rental days and miles.</p>
@@ -161,6 +118,41 @@
 <p class="hint">Prices are published starting rates and typical local quotes from 2025–2026; taxes, environmental fees, deposits, fuel and weekend or seasonal demand pricing are extra and vary by location. One-way rentals are priced by route and date, so follow the quote links for those.</p>
 </div></section>
 
+<section class="band bg-card" id="rig"><div class="wrap">
+<h2>Rigging and tie-downs</h2>
+<p class="sub">A tie-down plan for every item on the trailer or in the bed: how many straps or chains, what size and rating, and where they go. Counts and ratings follow the federal cargo securement rules (49 CFR 393.100–393.136, the North American Cargo Securement Standard) and the web-strap industry standard (WSTDA T-1). Change an item's size, weight or position on the plan and this updates.</p>
+<div class="grid">
+<label>Tie-downs you'll use<select id="gPref"><option value="auto">Recommend for me</option></select></label>
+<label>Weakest anchor rating, lb <small>(blank if unknown)</small><input id="gAnc" type="number" min="0" step="100" inputmode="numeric" placeholder="e.g. 1500"></label>
+</div>
+<label class="chk"><input type="checkbox" id="gUnm">My straps have no WLL tag (use DOT default ratings)</label>
+<label class="chk"><input type="checkbox" id="gShow">Show straps and anchor points on the load plan</label>
+<div class="btns mt-4"><button id="gReset">Reset rigging options</button></div>
+<div id="gMode"></div>
+<h3 class="mt-22">Tie-down plan by item</h3>
+<div id="gOut"></div>
+<div id="gTarp"></div>
+<div id="gShop"></div>
+<details class="mt-16"><summary>Strap and chain ratings</summary><div class="scroll"><table class="stack"><thead><tr><th>Tie-down</th><th>Working load limit (tagged)</th><th>Break strength</th><th>DOT default if untagged</th></tr></thead><tbody id="gRef"></tbody></table></div>
+<p class="hint">Working load limit (WLL) is the most a tie-down should ever carry; for web straps it's one-third of the break strength. The lowest-rated part of the system (strap, hook, E-track fitting or anchor) sets the WLL. Retire a strap with cuts, burns, melted spots, broken stitching, knots or a missing tag (WSTDA, and the same removal criteria OSHA 1910.184 uses for slings).</p></details>
+<p class="hint">How the numbers work: the total credited WLL must be at least half the item's weight (393.106). Direct tie-downs count half their WLL; over-the-top straps to the opposite side count in full. Minimum count is 1 for items up to 5 ft and 1,100 lb, 2 up to 10 ft, plus 1 per extra 10 ft (393.110). The DOT rules are written for commercial vehicles; for personal towing they're the best published standard, and state unsecured-load laws apply to everyone.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Route and state laws</h2>
+<p class="sub">Enter a city ("Denver, CO"), or just a state. The planner estimates which states your route crosses and checks each one's trailer-brake rule against your loaded trailer.</p>
+<div class="grid">
+<label>Start<input id="rFrom" list="cities" autocomplete="off"></label>
+<label>Via <small>(optional)</small><input id="rVia" list="cities" autocomplete="off"></label>
+<label>Destination<input id="rTo" list="cities" autocomplete="off"></label>
+<label>Average towing speed (mph)<input id="rMph" type="number" min="30" max="75"></label>
+<label>Towing fuel economy (mpg)<input id="rMpg" type="number" min="3" max="30" step="0.5"></label>
+</div>
+<datalist id="cities"></datalist>
+<div class="btns"><button class="pri" id="rGo">Plan route</button></div>
+<div id="rOut"></div>
+</div></section>
+
 <section class="band bg-card" id="checklist"><div class="wrap">
 <h2>Pre-trip gear checklist</h2>
 <p class="sub">Tick items off at pickup or before you leave. Your ticks are saved on this device and can go into the PDF report with a sign-off line, which helps when you return a rental.</p>
@@ -169,7 +161,15 @@
 <div class="btns"><button id="clReset">Clear all ticks</button></div>
 </div></section>
 
-<section class="band" id="report"><div class="wrap">
+<section class="band" id="rigcheck"><div class="wrap">
+<h2>Rigging checklist</h2>
+<p class="sub">Inspection, tie-down and on-road checks. Ticks are saved on this device and can go into the PDF report.</p>
+<div id="rcProg"></div>
+<div class="cl" id="rcList"></div>
+<div class="btns"><button id="rcReset">Clear all ticks</button></div>
+</div></section>
+
+<section class="band bg-card" id="report"><div class="wrap">
 <h2>PDF report</h2>
 <p class="sub">A dated record of the rig, the load plan, every weight against its rating and any warnings. Useful at a rental counter, for an employer, or to keep with the trip paperwork. The date, time and time zone are stamped when you create it.</p>
 <div class="grid">
@@ -192,7 +192,7 @@
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band bg-card"><div class="wrap">
+<section class="band"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>
