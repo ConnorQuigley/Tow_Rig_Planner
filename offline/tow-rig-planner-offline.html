@@ -2083,8 +2083,15 @@ function pdfUI(){const b=$('#pdfGo'),m=$('#pdfMsg');if(!dlReady){m.textContent='
 const A=s=>String(s??'').replace(/[→]/g,'->').replace(/[≈]/g,'~').replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/[^\x00-\xFF]/g,'');
 function stamp(){const d=new Date(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return{d,txt:d.toLocaleString('en-US',{weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}),tz,day,id:'TRP-'+day.replace(/-/g,'')+'-'+d.getTime().toString(36).slice(-4).toUpperCase()}}
 function verdict(L){L=L.filter(x=>x[0]!=='info');return L.some(x=>x[0]==='bad')?['DOES NOT PASS',[195,50,42]]:L.some(x=>x[0]==='warn')?['PASSES WITH WARNINGS',[166,86,0]]:['PASSES ALL CHECKS',[14,122,79]]}
+// Print version of the plan for the PDF: white paper instead of asphalt, so colours meant for the
+// dark background are swapped for darker ones that read on paper.
+const PRINT_PLAN=[['.lb{fill:#c4ccd1','.lb{fill:#3c4448'],['fill="#e6eaed" stroke="#9aa4ab"','fill="#e6eaed" stroke="#5d656b"'],
+ ['stroke="#ffffff" stroke-width=".1"','stroke="#5d656b" stroke-width=".08"'],['stroke="#c9d0d5" stroke-width=".3"','stroke="#7b858c" stroke-width=".3"'],
+ ['stroke="#14181b" stroke-width=".14" paint-order','stroke="#ffffff" stroke-width=".14" paint-order'],['#5fd3ff','#1d6fb8'],
+ ['#3fcf8e','#0e7a4f'],['#ffa94d','#a65600'],['#ff6b5e','#c3322a'],['#e3e8eb','#7b858c'],['#59626a','#8a939a']];
 async function planPng(c){const g=c.g,vb=vbox(g,false),W=1600,H=Math.round(W*vb[3]/vb[2]);
- const sv=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.join(' ')}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#23282c"/>${planInner(c,false).replace(/ id="(world|ov|dm|rg)"/g,'')}</svg>`;
+ let inner=planInner(c,false).replace(/ id="(world|ov|dm|rg)"/g,'');for(const[a,b]of PRINT_PLAN)inner=inner.split(a).join(b);
+ const sv=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.join(' ')}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#ffffff"/>${inner}</svg>`;
  const url=URL.createObjectURL(new Blob([sv],{type:'image/svg+xml'}));
  try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});const cv=document.createElement('canvas');cv.width=W;cv.height=H;cv.getContext('2d').drawImage(img,0,0);return{data:cv.toDataURL('image/jpeg',.86),w:W,h:H}}catch(e){return null}finally{URL.revokeObjectURL(url)}}
 async function buildPdf(){
@@ -2098,8 +2105,8 @@ async function buildPdf(){
   for(const row of rows){font(9.5,false);const cells=row.map((v,i)=>doc.splitTextToSize(A(Array.isArray(v)?v[0]:v),Math.abs(widths[i])-6));const h=Math.max(...cells.map(cl=>cl.length))*11.5+3.5;need(h);x=M;
    row.forEach((v,i)=>{const col=Array.isArray(v)?v:null;font(9.5,false,col?col[1]:undefined);doc.text(cells[i],widths[i]<0?x+Math.abs(widths[i])-2:x+2,y,{align:widths[i]<0?'right':'left'});x+=Math.abs(widths[i])});y+=h;doc.setDrawColor(230);doc.line(M,y-9,M+CW,y-9)}y+=4};
  // title block
- doc.setFillColor(35,40,44);doc.rect(0,0,PW,92,'F');doc.setFillColor(255,200,30);doc.rect(0,92,PW,4,'F');
- font(22,true,[255,255,255]);doc.text('Tow rig weight and load report',M,44);font(10,false,[200,206,210]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
+ doc.setFillColor(243,244,245);doc.rect(0,0,PW,92,'F');doc.setFillColor(255,200,30);doc.rect(0,92,PW,3,'F');
+ font(22,true);doc.text('Tow rig weight and load report',M,44);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
  y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
  const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
  if(lastStates)metaRows.push(['Planned route',`${lastStates.a.label} to ${lastStates.b.label}${lastStates.v?' via '+lastStates.v.label:''} (~${fmt(lastStates.mi)} mi)`]);
@@ -2114,7 +2121,7 @@ async function buildPdf(){
  para('Positions are measured from the front wall and the right-hand (passenger) side of the trailer deck or truck bed. Edge = nearest edge of the item; center = middle of the item.',8.5,false,[93,101,107]);
  const fx=v=>fi(v).replace('−','-');
  table(['Item','Where','Weight','Front edge','Center fr. front','Right edge','Center fr. right'],ld.length?ld.map(i=>{const d=dimsOf(i,c.g);return[i.name+(i.pile?` (${i.pile.yd} yd)`:''),i.zone==='trailer'?'Trailer':'Bed',fmt(i.w)+' lb',fx(d.fE),fx(d.fC),fx(d.rE),fx(d.rC)]}).concat([['Total cargo','',fmt(c.cargoT+c.cargoB)+' lb','','','','']]):[['No cargo loaded','','','','','','']],[CW-370,48,64,-60,-68,-60,-70]);
- if(S.pdf.plan){const im=await planPng(c);if(im){const h=CW*im.h/im.w;need(h+20);doc.addImage(im.data,'JPEG',M,y,CW,h);y+=h+14;para('Plan view: yellow = trailer cargo, blue = bed cargo, green band = target trailer center of gravity, marker = current CG.',8.5,false,[93,101,107])}}
+ if(S.pdf.plan){const im=await planPng(c);if(im){const ih=(CW-8)*im.h/im.w;need(ih+28);doc.addImage(im.data,'JPEG',M+4,y+4,CW-8,ih);doc.setDrawColor(150,156,161);doc.setLineWidth(.75);doc.rect(M,y,CW,ih+8);y+=ih+22;para('Plan view: yellow = trailer cargo, blue = bed cargo, green band = target trailer center of gravity, marker = current CG.',8.5,false,[93,101,107])}}
  head('Weights against ratings');
  const scol={ok:[14,122,79],warn:[166,86,0],bad:[195,50,42]};
  table(['Measure','Weight','Rating','Use','Status'],[['Tongue weight',fmt(c.TW)+' lb',`${range(r)[0]}-${range(r)[1]}% target`,c.twPct.toFixed(1)+'%',(()=>{const[lo,hi]=range(r);const s=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';return[{ok:'OK',warn:'High',bad:c.twPct<lo?'Low':'Too high'}[s],scol[s]]})()]].concat(rowsFor(c).map(([n,v,cap,,wa])=>{const s=status(v,cap,wa);return[n,fmt(v)+' lb',fmt(cap)+' lb',Math.round(v/cap*100)+'%',[{ok:'OK',warn:'Near limit',bad:'OVER'}[s],scol[s]]]})),[160,85,95,55,-(CW-395)]);
