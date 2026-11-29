@@ -33,9 +33,12 @@
 <label>People in the cab (incl. driver)<input id="qPeople" type="number" min="0" max="6" inputmode="numeric"></label>
 </div>
 <div id="tInfo" class="hint"></div>
+<div class="sec-all"><span class="hint">Sections:</span><button id="secOpen" type="button">Expand all</button><button id="secClose" type="button">Collapse all</button></div>
 </div></header>
 
-<section class="band road"><div class="wrap rig">
+<section class="band road" id="planner"><div class="wrap">
+<h2>Load plan and weigh ticket</h2>
+<div class="rig">
 <div>
 <svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg>
 <div class="tools">
@@ -58,7 +61,7 @@
 <ul class="checks" id="checks"></ul>
 <div class="btns"><button id="copy">Copy summary</button><button id="reset">Reset sample</button><a class="fw-600" href="#report">PDF report ↓</a></div>
 </div>
-</div></section>
+</div></div></section>
 
 <section class="band bg-card" id="bulk"><div class="wrap">
 <h2>Loose loads by the yard</h2>
@@ -93,7 +96,7 @@
 <p class="hint">The trailer finder looks at cargo, car-hauler, utility, dump and flatbed trailers (boat trailers only when the load is a boat, horse and stock trailers only when it's live animals); campers aren't suggested for cargo. Ranking: <b>Best fit</b> uses no more than 80% of any rating; <b>Good</b> stays under 92%; <b>Tight</b> passes with little margin. Trailers are test-packed with the heaviest items forward, then balanced to the target tongue weight.</p>
 </div></section>
 
-<section class="band bg-card"><div class="wrap">
+<section class="band bg-card" id="details"><div class="wrap">
 <h2>Truck, trailer and cab details</h2>
 <p class="sub">Every field can be edited. Fields marked <b class="warn">est.</b> are estimates, not published specs for that configuration. Your door-jamb sticker, owner's manual and trailer VIN plate always win.</p>
 <div class="two">
@@ -138,7 +141,7 @@
 <p class="hint">How the numbers work: the total credited WLL must be at least half the item's weight (393.106). Direct tie-downs count half their WLL; over-the-top straps to the opposite side count in full. Minimum count is 1 for items up to 5 ft and 1,100 lb, 2 up to 10 ft, plus 1 per extra 10 ft (393.110). The DOT rules are written for commercial vehicles; for personal towing they're the best published standard, and state unsecured-load laws apply to everyone.</p>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="route"><div class="wrap">
 <h2>Route and state laws</h2>
 <p class="sub">Enter a city ("Denver, CO"), or just a state. The planner estimates which states your route crosses and checks each one's trailer-brake rule against your loaded trailer.</p>
 <div class="grid">
@@ -193,7 +196,7 @@
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="practices"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>

@@ -115,7 +115,7 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 .fab details{position:relative}.fab .menu{position:absolute;right:0;bottom:52px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;gap:4px;width:min(300px,88vw);box-shadow:0 8px 24px #0006}
 .fab .menu button{text-align:left;border:0;background:transparent}.fab .menu button:hover{background:var(--bg)}.fab .menu .danger{color:var(--red)}
 #fMsg{position:absolute;right:0;bottom:54px;background:#16191b;color:#fff;border-radius:8px;padding:0;font-size:14px;white-space:nowrap}#fMsg:not(:empty){padding:6px 10px}
-@media print{.fab{display:none}}
+@media print{.fab,.sec-all{display:none}.sec-t .chev{display:none}}
 .ticket .ib,.ib{display:inline-grid;place-items:center;width:20px;height:20px;min-height:0;padding:0;border-radius:50%;border:1.5px solid #8a949a;background:#fff;color:#4a5358;font:700 12px/1 Georgia,serif;font-style:italic;vertical-align:1px;margin-left:4px;cursor:pointer;position:relative}
 .ib:before{content:"";position:absolute;inset:-12px}.ticket .ib[aria-expanded=true],.ib[aria-expanded=true]{background:#16191b;color:#fff;border-color:#16191b}
 .itx{grid-column:1/-1;background:#f3f5f6;border-left:3px solid #ffc81e;padding:8px 10px;margin-top:6px;font-size:13.5px;line-height:1.45;color:#2b3135;border-radius:0 6px 6px 0;font-weight:400}
@@ -148,6 +148,21 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 .site-foot dt{font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .site-foot dd{margin:0;color:var(--ink);font-weight:600}
 @media(prefers-reduced-motion:reduce){.boot .spin{animation:none}}
+
+/* collapsible sections */
+button.sec-t,.road button.sec-t{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;cursor:pointer;font:inherit;color:inherit;border-radius:6px;-webkit-tap-highlight-color:transparent}
+button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
+.sec-t:hover .chev{border-color:var(--yel)}
+.chev{flex:none;width:12px;height:12px;margin-right:6px;border-right:3px solid var(--mute);border-bottom:3px solid var(--mute);transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.closed .chev{transform:rotate(-45deg)}
+.closed>.wrap>h2{margin-bottom:0}
+.band.closed{padding-top:clamp(16px,2.4vw,28px);padding-bottom:clamp(16px,2.4vw,28px)}
+.road>.wrap>h2{font-size:22px;color:#eef0f1;margin-bottom:14px}.road .chev{border-color:#aab3b9}
+.site-foot.closed{padding-bottom:96px}
+.sec-all{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.sec-all button{min-height:36px;padding:4px 12px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
+.site-foot .sec-b{display:grid;gap:12px}
+.sec-b[hidden]:not([hidden="until-found"]){display:none!important}
 </style>
 </head>
 <body>
@@ -172,9 +187,12 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 <label>People in the cab (incl. driver)<input id="qPeople" type="number" min="0" max="6" inputmode="numeric"></label>
 </div>
 <div id="tInfo" class="hint"></div>
+<div class="sec-all"><span class="hint">Sections:</span><button id="secOpen" type="button">Expand all</button><button id="secClose" type="button">Collapse all</button></div>
 </div></header>
 
-<section class="band road"><div class="wrap rig">
+<section class="band road" id="planner"><div class="wrap">
+<h2>Load plan and weigh ticket</h2>
+<div class="rig">
 <div>
 <svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg>
 <div class="tools">
@@ -197,7 +215,7 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 <ul class="checks" id="checks"></ul>
 <div class="btns"><button id="copy">Copy summary</button><button id="reset">Reset sample</button><a class="fw-600" href="#report">PDF report ↓</a></div>
 </div>
-</div></section>
+</div></div></section>
 
 <section class="band bg-card" id="bulk"><div class="wrap">
 <h2>Loose loads by the yard</h2>
@@ -232,7 +250,7 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 <p class="hint">The trailer finder looks at cargo, car-hauler, utility, dump and flatbed trailers (boat trailers only when the load is a boat, horse and stock trailers only when it's live animals); campers aren't suggested for cargo. Ranking: <b>Best fit</b> uses no more than 80% of any rating; <b>Good</b> stays under 92%; <b>Tight</b> passes with little margin. Trailers are test-packed with the heaviest items forward, then balanced to the target tongue weight.</p>
 </div></section>
 
-<section class="band bg-card"><div class="wrap">
+<section class="band bg-card" id="details"><div class="wrap">
 <h2>Truck, trailer and cab details</h2>
 <p class="sub">Every field can be edited. Fields marked <b class="warn">est.</b> are estimates, not published specs for that configuration. Your door-jamb sticker, owner's manual and trailer VIN plate always win.</p>
 <div class="two">
@@ -277,7 +295,7 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 <p class="hint">How the numbers work: the total credited WLL must be at least half the item's weight (393.106). Direct tie-downs count half their WLL; over-the-top straps to the opposite side count in full. Minimum count is 1 for items up to 5 ft and 1,100 lb, 2 up to 10 ft, plus 1 per extra 10 ft (393.110). The DOT rules are written for commercial vehicles; for personal towing they're the best published standard, and state unsecured-load laws apply to everyone.</p>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="route"><div class="wrap">
 <h2>Route and state laws</h2>
 <p class="sub">Enter a city ("Denver, CO"), or just a state. The planner estimates which states your route crosses and checks each one's trailer-brake rule against your loaded trailer.</p>
 <div class="grid">
@@ -332,7 +350,7 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin-bottom:6px}
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="practices"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>
@@ -1817,7 +1835,7 @@ function card(title,sub,u,c,best,kind,id,src){const[tl,cl]=tier(u);
 <div class="btns" style="grid-column:1/-1;margin-top:2px"><button data-use="${kind}:${id}">Use this ${kind==='t'?'truck':'trailer'}</button></div></div>`}
 $('#finder').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;const[k,id]=b.dataset.use.split(':');
  if(k==='t'){setTruck(id)}else{const packed=findTrailers.cache?.[id];setTrailer(id);if(packed){for(const p of packed){const it=S.items.find(i=>i.id===p.id);if(it){it.zone='trailer';it.u=p.u;it.y=p.y;it.L=p.L;it.W=p.W}}normalize();save();render()}}
- $('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})});
+ openSec($('#plan'));$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})});
 $('#fTruckOn').onchange=e=>{S.find.truck=e.target.checked;save();findTrucks()};$('#fTrailerOn').onchange=e=>{S.find.trailer=e.target.checked;save();findTrailers()};
 $('#fTruckCat').onchange=e=>{S.find.cat=e.target.value;save();findTrucks()};$('#fSameType').onchange=e=>{S.find.same=e.target.checked;save();findTrailers()};$('#fStaged').onchange=e=>{S.find.staged=e.target.checked;save();findTrailers()};
 
@@ -1944,7 +1962,7 @@ function rcard(x,k,ow){const o=x.o,lab=x.st==='bad'?'Won\'t work':x.m?(k==='k'?'
 <div class="meta"><b style="font-size:18px">≈ ${money(x.p.total)}</b><span>${esc(x.p.lines.join(' · '))}</span>${ow&&o.ow?'<span>Rough figure: one-way prices are quoted by route and date, and one-way trailers often cost several times the local rate</span>':''}</div>
 <div class="meta">${o.url?`<a href="${o.url}">${ow&&o.ow?'Get a one-way quote':'See it on '+esc(o.prov.split(' /')[0])}</a>`:''}${o.url2?`<a href="${o.url2}">RVshare</a>`:''}${locLinks(o.prov,ow&&(o.ow||o.local))}</div>
 ${o.lib&&x.st!=='bad'?`<div class="btns" style="grid-column:1/-1;margin-top:0"><button data-rlib="${k}:${o.lib}">Use in planner</button></div>`:''}</div>`}
-$('#rent').addEventListener('click',e=>{const b=e.target.closest('[data-rlib]');if(!b)return;const[k,id]=b.dataset.rlib.split(':');if(k==='k')setTruck(id);else setTrailer(id);$('#plan').scrollIntoView({block:'center'})});
+$('#rent').addEventListener('click',e=>{const b=e.target.closest('[data-rlib]');if(!b)return;const[k,id]=b.dataset.rlib.split(':');if(k==='k')setTruck(id);else setTrailer(id);openSec($('#plan'));$('#plan').scrollIntoView({block:'center'})});
 document.querySelectorAll('.rentT').forEach(x=>x.onchange=e=>{S.rent.truck=e.target.checked;save();renderRent()});
 document.querySelectorAll('.rentR').forEach(x=>x.onchange=e=>{S.rent.trailer=e.target.checked;save();renderRent()});
 $('#rDays').oninput=e=>{S.rent.days=Math.max(.5,+e.target.value||1);save();renderRent()};
@@ -2197,7 +2215,7 @@ function renderBulk(){const B=S.bulk,m=MATS[B.m],dens=m[1+(+B.wet)],w=B.yd*dens,
 <div class="stat"><span>Footprint on this trailer</span><b>${it.L}′ × ${it.W}′</b><span>${it.pile.depth>B.depth+.05?`heaped ${it.pile.depth.toFixed(1)} ft deep: the deck is too short for ${B.depth} ft`:`at ${B.depth} ft deep`}</span></div>
 <div class="stat"><span>Most this trailer can take</span><b class="${mt>=B.yd?'ok':'bad'}">${mt} yd</b><span>${fmt(mt*dens)} lb within every rating. ${esc(limitWhy('trailer',mt))}</span></div>
 <div class="stat"><span>Most the truck bed can take</span><b class="${mb>=B.yd?'ok':'bad'}">${g.bedLen>0?mb+' yd':'n/a'}</b><span>${g.bedLen>0?fmt(mb*dens)+' lb with the trailer hitched as loaded. '+esc(limitWhy('bed',mb)):'no bed or cargo area'}</span></div>`}
-function addBulk(zone){const g=geo(),it=bulkItem(zone,S.bulk.yd);it.id=uid++;placeBulk(it,zone,g);S.items.push(it);sel=it.id;if(zone==='trailer')balanceList(S.items,S.truck,S.trailer);save();render();$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
+function addBulk(zone){const g=geo(),it=bulkItem(zone,S.bulk.yd);it.id=uid++;placeBulk(it,zone,g);S.items.push(it);sel=it.id;if(zone==='trailer')balanceList(S.items,S.truck,S.trailer);save();render();openSec($('#plan'));$('#plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
 $('#bMat').onchange=e=>{S.bulk.m=+e.target.value;save();renderBulk()};$('#bWet').onchange=e=>{S.bulk.wet=+e.target.value;save();renderBulk()};
 $('#bYd').oninput=e=>{S.bulk.yd=Math.max(.25,+e.target.value||.25);save();renderBulk()};$('#bDepth').oninput=e=>{S.bulk.depth=Math.max(.25,+e.target.value||1.5);save();renderBulk()};
 $('#bAddT').onclick=()=>addBulk('trailer');$('#bAddB').onclick=()=>addBulk('bed');
@@ -2268,6 +2286,28 @@ $('#dbRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
  try{await TowDB.user.importFile(await f.arrayBuffer());$('#dbMsg').textContent='Restored. Reloading…';setTimeout(()=>location.reload(),600)}
  catch(err){$('#dbMsg').textContent='Restore failed: '+err.message}};
 renderDbInfo();
+// collapsible sections: each band's h2 becomes a toggle; collapsed ids are remembered per browser
+const SEC_KEY='towplanner-collapsed',secs=[];
+let secClosed=[];try{secClosed=JSON.parse(localStorage.getItem(SEC_KEY)||'[]')}catch(e){}
+function setSec(o,open,keep){o.btn.setAttribute('aria-expanded',open);o.el.classList.toggle('closed',!open);
+ if(open)o.body.removeAttribute('hidden');else if('onbeforematch' in document.body)o.body.setAttribute('hidden','until-found');else o.body.hidden=true;
+ if(!keep){secClosed=secs.filter(x=>x.el.classList.contains('closed')).map(x=>x.el.id);try{localStorage.setItem(SEC_KEY,JSON.stringify(secClosed))}catch(e){}}}
+function openSec(el){const o=secs.find(x=>x.el.contains(el));if(o&&o.el.classList.contains('closed'))setSec(o,true)}
+document.querySelectorAll('section.band[id], footer.band[id]').forEach(el=>{const wrap=el.firstElementChild,h=wrap&&wrap.querySelector(':scope>h2');if(!h)return;
+ const body=document.createElement('div');body.className='sec-b';body.id=el.id+'-body';while(h.nextSibling)body.appendChild(h.nextSibling);wrap.appendChild(body);
+ const btn=document.createElement('button');btn.type='button';btn.className='sec-t';btn.setAttribute('aria-controls',body.id);
+ btn.append(...h.childNodes);btn.insertAdjacentHTML('beforeend','<span class="chev" aria-hidden="true"></span>');h.appendChild(btn);
+ const o={el,btn,body};secs.push(o);setSec(o,!secClosed.includes(el.id),true);
+ btn.addEventListener('click',()=>setSec(o,o.el.classList.contains('closed')));
+ body.addEventListener('beforematch',()=>setSec(o,true))});
+$('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
+$('#secClose').onclick=()=>secs.forEach(o=>setSec(o,false));
+// links, a hash on load and printing all open the sections they need
+const hashOpen=()=>{const t=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(t)openSec(t)};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const t=document.getElementById(decodeURIComponent(a.hash.slice(1)));if(t)openSec(t)},true);
+addEventListener('hashchange',hashOpen);hashOpen();if(location.hash){const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
+let secPrint=null;addEventListener('beforeprint',()=>{secPrint=secs.filter(o=>o.el.classList.contains('closed'));secPrint.forEach(o=>setSec(o,true,true))});
+addEventListener('afterprint',()=>{if(secPrint)secPrint.forEach(o=>setSec(o,false,true));secPrint=null});
 boot.hidden = true;
 })();
 </script>
