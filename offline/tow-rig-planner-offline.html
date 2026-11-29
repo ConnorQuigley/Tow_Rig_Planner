@@ -207,6 +207,33 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
  #plan{touch-action:pan-y}
 }
 @media print{.plan-wrap{padding:0;margin:0}.plan-wrap::before,.plan-wrap::after{display:none}}
+/* scale tickets */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
+label.btn{display:inline-flex;align-items:center;justify-content:center;position:relative;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1.2}
+label.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
+label.btn:focus-within{outline:3px solid var(--yel);outline-offset:2px}
+.bg-card label.btn:not(.pri),.bg-card .card label.btn:not(.pri){background:var(--bg)}
+.tk-btns{margin:4px 0 6px}
+#tkCap.drop{outline:2px dashed var(--yel);outline-offset:4px}
+.tk-ed{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:560px){.tk-ed{grid-template-columns:minmax(0,1fr)}}
+.tk-shot img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.tk-prog{margin-bottom:10px;font-size:14px}.tk-prog b{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.tk-prog i{display:block;height:100%;background:var(--yel);transition:width .2s}
+.tk-read,.tk-calc{font-weight:700;font-size:11px;padding:1px 6px;border-radius:9px;margin-left:4px;vertical-align:1px}
+.tk-read{background:color-mix(in srgb,var(--grn) 18%,transparent);color:var(--grn)}.tk-calc{background:color-mix(in srgb,var(--amb) 18%,transparent);color:var(--amb)}
+.tk-sum{margin:8px 0 10px;font-size:14px;font-weight:600;min-height:1em}.tk-sum.ok{color:var(--grn)}.tk-sum.warn{color:var(--amb)}
+.tk-ocr{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.tk-ed details{margin:8px 0}.tk-ed details button{margin-top:6px}
+button.danger{color:var(--red)}
+.tk-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tk-list li{display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tk-list li.on{border-color:var(--yel);box-shadow:0 0 0 1px var(--yel)}
+.tk-pick{display:flex;align-items:center;min-height:44px}.tk-pick input{margin:0}
+.tk-th{width:64px;height:64px;border-radius:6px;overflow:hidden;background:var(--card);display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center}.tk-th img{width:100%;height:100%;object-fit:cover}
+.tk-info{font-size:14px;line-height:1.4}.tk-info span{color:var(--mute)}.tk-info b{color:var(--ink)}
+@media(max-width:480px){.tk-list li{grid-template-columns:auto 52px minmax(0,1fr)}.tk-th{width:52px;height:52px}.tk-act{grid-column:2/-1}}
+.tk-cmp:not(:empty){margin-top:18px;padding:16px;border-radius:12px;background:var(--card)}
+.tk-cmp h3{margin-top:4px}.tk-tab tr.bad td{color:var(--red)}.tk-tab tr.warn td{color:var(--amb)}
 </style>
 </head>
 <body>
@@ -377,7 +404,26 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="btns"><button id="rcReset">Clear all ticks</button></div>
 </div></section>
 
-<section class="band" id="report"><div class="wrap">
+<section class="band" id="scale"><div class="wrap">
+<h2>Scale tickets</h2>
+<p class="sub">Weigh the loaded rig at a CAT Scale (or any certified scale), photograph the ticket, and the planner reads the weights off it. Tickets are kept on this device with their photos, and you can check them against the plan or against each other.</p>
+<div class="two tk-two">
+<div class="card" id="tkCap"><h3>Add a ticket</h3>
+<div class="btns tk-btns"><label class="btn pri">Take a photo<input type="file" accept="image/*" capture="environment" id="tkCam" class="sr"></label><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
+<p class="hint">Lay the ticket flat in good light and fill the frame. The text is read on this device; nothing is uploaded. Always check the figures against the paper ticket.</p>
+<div id="tkEdit"></div>
+</div>
+<div class="card"><h3>Saved tickets</h3><div id="tkList"></div></div>
+</div>
+<div id="tkCmp" class="tk-cmp"></div>
+<details class="mt-6"><summary>How to weigh a pickup and trailer on a CAT Scale</summary><ul class="tight">
+<li>Pull on with the truck's front axle on the first platform, the rear axle on the second and the trailer axles on the third. The ticket's <b>Steer</b> is the front axle, <b>Drive</b> the rear axle and <b>Trailer</b> the trailer axles.</li>
+<li>For tongue weight, weigh hooked up first, then unhook the trailer and weigh the truck alone (a reweigh at the same scale within 24 hours is discounted). Tick both tickets here to see the real tongue and trailer weight.</li>
+<li>With a weight-distribution hitch, a third weigh hooked up with the bars off shows how much front-axle weight the bars put back.</li>
+<li>Weigh with people, fuel and gear aboard as you'll travel. Compare each axle with the door-jamb ratings (FAWR, RAWR) and the gross with GCWR.</li></ul></details>
+</div></section>
+
+<section class="band bg-card" id="report"><div class="wrap">
 <h2>PDF report</h2>
 <p class="sub">A dated record of the rig, the load plan, every weight against its rating and any warnings. Useful at a rental counter, for an employer, or to keep with the trip paperwork. The date, time and time zone are stamped when you create it.</p>
 <div class="grid">
@@ -393,6 +439,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="mt-8">
 <label class="chk"><input type="checkbox" id="pCheck">Include the gear checklist</label>
 <label class="chk"><input type="checkbox" id="pLaws">Include state laws for the planned route</label>
+<label class="chk"><input type="checkbox" id="pTk">Include saved scale tickets</label>
 <label class="chk"><input type="checkbox" id="pRig">Include the rigging plan and rigging checklist</label>
 <label class="chk"><input type="checkbox" id="pPlan">Include the load plan drawing</label>
 <p class="hint">The checklists print last, on their own sheet: the gear checklist on the front and the rigging checklist on the back. The sheet always starts on an odd page (a blank page is added if needed), so with two-sided printing it comes out as one loose sheet you can hand to whoever is rigging.</p>
@@ -401,7 +448,7 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band bg-card" id="practices"><div class="wrap">
+<section class="band" id="practices"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>
@@ -1099,6 +1146,28 @@ else if (typeof exports === 'object'){
     // v2: deck and interior / side heights (in) for saved trailers; NULL = use the default for the type
     `ALTER TABLE saved_trailers ADD COLUMN deck_h_in REAL;
      ALTER TABLE saved_trailers ADD COLUMN interior_h_in REAL;`,
+    // v3: CAT scale (and other certified scale) tickets: photo, the text read from it, and the weights
+    `CREATE TABLE scale_tickets (
+       id          INTEGER PRIMARY KEY,
+       created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+       weighed_at  TEXT,                -- date and time printed on the ticket, as entered
+       location    TEXT,                -- truck stop / city and state
+       scale_no    TEXT,
+       ticket_no   TEXT,
+       weigh_no    INTEGER,             -- 1 = first weigh, 2+ = reweigh
+       kind        TEXT NOT NULL DEFAULT 'combo' CHECK (kind IN ('combo','truck','other')),  -- truck + trailer, truck alone
+       steer_lb    REAL,                -- steer axle (truck front axle)
+       drive_lb    REAL,                -- drive axle(s) (truck rear axle)
+       trailer_lb  REAL,                -- trailer axle(s)
+       gross_lb    REAL,
+       truck_name  TEXT,                -- what the plan had selected when the ticket was saved
+       trailer_name TEXT,
+       plan        TEXT,                -- JSON: the plan's predicted axle loads and ratings at save time
+       notes       TEXT,
+       ocr_text    TEXT,                -- full text read from the photo (editable)
+       image       BLOB,                -- JPEG, downscaled
+       image_type  TEXT
+     );`,
   ];
 
   let SQL = null;
@@ -1354,6 +1423,45 @@ else if (typeof exports === 'object'){
       user = db;
       user.run('PRAGMA foreign_keys = ON');
       await persistNow();
+    },
+
+    /** Scale tickets without their photos, newest weigh first. */
+    listTickets() {
+      return rows(user, `SELECT id, created_at, weighed_at, location, scale_no, ticket_no, weigh_no, kind, steer_lb, drive_lb,
+        trailer_lb, gross_lb, truck_name, trailer_name, plan, notes, ocr_text, image IS NOT NULL AS has_image
+        FROM scale_tickets ORDER BY created_at DESC, id DESC`).map((r) => ({ ...r, plan: (() => { try { return r.plan ? JSON.parse(r.plan) : null; } catch (_) { return null; } })() }));
+    },
+    /** A ticket's photo as a Blob, or null. */
+    ticketImage(id) {
+      const st = user.prepare('SELECT image, image_type FROM scale_tickets WHERE id = ?');
+      try {
+        st.bind([id]);
+        if (!st.step()) return null;
+        const [img, type] = st.get();
+        return img ? new Blob([img], { type: type || 'image/jpeg' }) : null;
+      } finally {
+        st.free();
+      }
+    },
+    /** Inserts (no id) or updates a ticket; image is a Uint8Array, or undefined to keep the stored one. Returns the id. */
+    saveTicket(t, image, imageType) {
+      const f = ['weighed_at', 'location', 'scale_no', 'ticket_no', 'weigh_no', 'kind', 'steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb', 'truck_name', 'trailer_name', 'plan', 'notes', 'ocr_text'];
+      const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
+      const val = (k) => (k.endsWith('_lb') || k === 'weigh_no' ? num(t[k]) : k === 'plan' ? (t.plan ? JSON.stringify(t.plan) : null) : k === 'kind' ? (['combo', 'truck', 'other'].includes(t.kind) ? t.kind : 'other') : t[k] == null ? null : String(t[k]));
+      let id = t.id;
+      if (id) {
+        user.run(`UPDATE scale_tickets SET ${f.map((k) => k + ' = ?').join(', ')} WHERE id = ?`, [...f.map(val), id]);
+        if (image !== undefined) user.run('UPDATE scale_tickets SET image = ?, image_type = ? WHERE id = ?', [image, imageType || 'image/jpeg', id]);
+      } else {
+        user.run(`INSERT INTO scale_tickets (${f.join(', ')}, image, image_type) VALUES (${f.map(() => '?').join(', ')}, ?, ?)`, [...f.map(val), image || null, image ? imageType || 'image/jpeg' : null]);
+        id = scalar(user, 'SELECT last_insert_rowid()');
+      }
+      schedulePersist();
+      return id;
+    },
+    deleteTicket(id) {
+      user.run('DELETE FROM scale_tickets WHERE id = ?', [id]);
+      schedulePersist();
     },
 
     flush: persistNow,
@@ -2000,6 +2108,276 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 })();
 </script>
 <script>/*
+ * Tow Rig Planner — scale tickets.
+ *
+ * Capture a photo of a CAT Scale (or other certified scale) ticket, read it on the device with Tesseract.js,
+ * pull out the weights and ticket details, and keep the photo, the text and the figures in the user database.
+ * Saved tickets can be compared with the plan's predicted axle loads and ratings, or with each other (a hooked-up
+ * weigh against a truck-alone reweigh gives the real tongue and trailer weight).
+ *
+ * CAT tickets list STEER (truck front axle, platform 1), DRIVE (truck rear axle, platform 2), TRAILER (trailer
+ * axles, platform 3) and GROSS, plus the scale location, date and time, ticket number and weigh number
+ * (a reweigh within 24 hours at the same scale is discounted).
+ */
+(function () {
+  'use strict';
+  const BASE = new URL('vendor/tesseract/', document.baseURI).href;
+  let tessP = null, workerP = null;
+  const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load failed')); document.head.appendChild(s); });
+  function getWorker(progress) {
+    if (location.protocol === 'file:') return Promise.reject(new Error('Reading tickets needs the app opened from its web address (the single offline file cannot start the reader). Type the figures in instead.'));
+    if (!tessP) tessP = window.Tesseract ? Promise.resolve() : loadScript(BASE + 'tesseract.min.js');
+    if (!workerP)
+      workerP = tessP.then(() => window.Tesseract.createWorker('eng', 1, {
+        workerPath: BASE + 'worker.min.js', corePath: BASE, langPath: BASE.replace(/\/$/, ''), gzip: true,
+        logger: (m) => workerP && workerP.progress && workerP.progress(m),
+      })).then(async (w) => { await w.setParameters({ tessedit_pageseg_mode: '4', preserve_interword_spaces: '1' }); return w; })
+        .catch((e) => { workerP = null; tessP = null; throw new Error('The ticket reader could not start (' + (e.message || e) + '). Type the figures in instead.'); });
+    workerP.progress = progress;
+    return workerP;
+  }
+
+  // ---------- images ----------
+  function loadImage(file) {
+    return new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => res({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That file is not an image this browser can open.')); }; im.src = url; });
+  }
+  // a copy to keep (JPEG, long side up to 1600 px) and a grey, contrast-stretched copy for the reader
+  function prepare(im) {
+    const W = im.naturalWidth, H = im.naturalHeight;
+    const k1 = Math.min(1, 1600 / Math.max(W, H)), keep = document.createElement('canvas');
+    keep.width = Math.round(W * k1); keep.height = Math.round(H * k1);
+    keep.getContext('2d').drawImage(im, 0, 0, keep.width, keep.height);
+    const k2 = Math.min(2400 / Math.max(W, H), Math.max(1, 1400 / Math.min(W, H))), rd = document.createElement('canvas');
+    rd.width = Math.round(W * k2); rd.height = Math.round(H * k2);
+    const x = rd.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, rd.width, rd.height);
+    const d = x.getImageData(0, 0, rd.width, rd.height), p = d.data, hist = new Uint32Array(256);
+    for (let i = 0; i < p.length; i += 4) { const g = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; p[i] = g; hist[g]++; }
+    const n = p.length / 4; let lo = 0, hi = 255, c = 0;
+    for (; lo < 255 && (c += hist[lo]) < n * .02; lo++); c = 0;
+    for (; hi > 0 && (c += hist[hi]) < n * .02; hi--);
+    const sc = 255 / Math.max(1, hi - lo);
+    for (let i = 0; i < p.length; i += 4) { const g = Math.max(0, Math.min(255, (p[i] - lo) * sc)); p[i] = p[i + 1] = p[i + 2] = g; }
+    x.putImageData(d, 0, 0);
+    return { keep, read: rd };
+  }
+  const toJpeg = (cv) => new Promise((res) => cv.toBlob((b) => b.arrayBuffer().then((a) => res(new Uint8Array(a))), 'image/jpeg', .8));
+
+  // ---------- reading the text ----------
+  const STATES = 'AL AK AZ AR CA CO CT DE FL GA ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AB BC MB NB NL NS ON PE QC SK'.split(' ');
+  // OCR slips inside numbers: O→0, I/l/|→1, S→5, B→8, Z→2
+  const fixNum = (s) => s.replace(/[Oo]/g, '0').replace(/[Il|!]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+  function numAfter(str) {
+    const m = fixNum(str).match(/(\d[\d,.' ]{1,8}\d|\d{3,6})/);
+    if (!m) return null;
+    let s = m[1].replace(/[^\d]/g, '');
+    const v = +s;
+    return v >= 100 && v <= 200000 ? v : null;
+  }
+  function parseTicket(text) {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean), U = lines.map((l) => l.toUpperCase());
+    const out = {}, found = {};
+    const AX = [['steer_lb', /ST[E3]{1,2}R/], ['drive_lb', /DR[I1L]V[E3]/], ['trailer_lb', /TRA[I1L]L[E3]R/], ['gross_lb', /GR[O0]SS/]];
+    for (const [k, re] of AX) {
+      for (let i = 0; i < U.length && out[k] == null; i++) {
+        const m = U[i].match(re); if (!m) continue;
+        const rest = U[i].slice(m.index + m[0].length);
+        if (k === 'trailer_lb' && /^\s*(#|NO\b|NUM|ID)/.test(rest) && !/AXLE|LB/.test(rest)) continue; // "TRAILER #", not a weight
+        let v = numAfter(rest.replace(/AXLES?|WEIGHT|WT|GROUP/g, ' '));
+        if (v == null && i + 1 < U.length && !AX.some(([, r]) => r.test(U[i + 1]))) v = numAfter(U[i + 1]);
+        if (v != null) { out[k] = v; found[k] = 'read'; }
+      }
+    }
+    const all = U.join('\n');
+    let m;
+    if ((m = all.match(/TICKET\s*(?:#|NO\.?|NUM(?:BER)?)?\s*[:#.]?\s*([0-9OIl]{4,})/))) { out.ticket_no = fixNum(m[1]); found.ticket_no = 'read'; }
+    if ((m = all.match(/WEIGH\s*(?:#|NO\.?|NUM(?:BER)?)\s*[:#.]?\s*([0-9OIl]{1,2})\b/))) { out.weigh_no = +fixNum(m[1]); found.weigh_no = 'read'; }
+    if (out.weigh_no == null && /RE-?\s?WEIGH/.test(all)) { out.weigh_no = 2; found.weigh_no = 'read'; }
+    if ((m = all.match(/SCALE\s*(?:#|NO\.?|NUM(?:BER)?)\s*[:#.]?\s*([0-9OIl]{1,6})\b/))) { out.scale_no = fixNum(m[1]); found.scale_no = 'read'; }
+    const dm = all.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/), tm = all.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]\.?M\.?)?/);
+    if (dm || tm) {
+      out.weighed_at = [dm ? `${dm[1].padStart(2, '0')}/${dm[2].padStart(2, '0')}/${dm[3].length === 2 ? '20' + dm[3] : dm[3]}` : '', tm ? `${tm[1]}:${tm[2]}${tm[3] ? ' ' + tm[3].replace(/\./g, '') : ''}` : ''].filter(Boolean).join(' ');
+      found.weighed_at = 'read';
+    }
+    // location: "CITY, ST" (optionally with a ZIP), plus the truck stop's name when it is on the line above
+    for (let i = 0; i < lines.length; i++) {
+      const lm = U[i].match(/([A-Z][A-Z .'\-]{2,}),?\s+([A-Z]{2})\b(?:\s+\d{5})?/);
+      if (lm && STATES.includes(lm[2]) && !/STEER|DRIVE|TRAILER|GROSS|TICKET|WEIGH|SCALE|CAT SCALE|GUARANTEE/.test(U[i])) {
+        const city = lm[1].trim().replace(/\s+/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+        const tc = (x) => x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bTa\b/, 'TA');
+        const prev = i > 0 && /PILOT|FLYING J|LOVE'?S|PETRO|TRAVEL ?CENTER|\bTA\b|SAPP|KWIK|BUC-?EE|AMBEST|ROADY|LITTLE AMERICA|TRUCK ?STOP|PLAZA/.test(U[i - 1]) ? tc(lines[i - 1].replace(/\s+/g, ' ').trim()) + ', ' : '';
+        out.location = prev + city + ', ' + lm[2]; found.location = 'read'; break;
+      }
+    }
+    return { out, found };
+  }
+  // fill a missing figure from the others and report how well the axles add up to the gross
+  function reconcile(t, found) {
+    const v = (k) => (t[k] === '' || t[k] == null ? null : +t[k]);
+    const ax = ['steer_lb', 'drive_lb', 'trailer_lb'], have = ax.filter((k) => v(k) != null);
+    if (v('gross_lb') == null && have.length >= 2) { t.gross_lb = have.reduce((s, k) => s + v(k), 0); if (found) found.gross_lb = 'calc'; }
+    else if (v('gross_lb') != null && have.length === 2) {
+      const miss = ax.find((k) => v(k) == null), rest = v('gross_lb') - have.reduce((s, k) => s + v(k), 0);
+      if (rest >= 0 && (miss !== 'trailer_lb' || rest > 300)) { t[miss] = rest; if (found) found[miss] = 'calc'; }
+      else if (miss === 'trailer_lb' && rest >= 0 && rest <= 300) { t.trailer_lb = 0; if (found) found.trailer_lb = 'calc'; }
+    }
+  }
+  const sumOff = (t) => { const a = ['steer_lb', 'drive_lb', 'trailer_lb'].map((k) => +t[k] || 0), g = +t.gross_lb; return g > 0 && a.some(Boolean) ? a[0] + a[1] + a[2] - g : null; };
+
+  window.TowTickets = function (root, api) {
+    const { fmt, esc } = api, $ = (s) => root.querySelector(s), store = () => window.TowDB.user;
+    let draft = null, list = [], cmp = new Set(), urls = [];
+    const lb = (v) => (v === '' || v == null || !isFinite(+v) ? '–' : fmt(+v) + ' lb');
+    const KIND = { combo: 'Truck + trailer', truck: 'Truck alone', other: 'Other' };
+    const title = (t) => t.weighed_at || new Date(t.created_at).toLocaleString();
+
+    // ---------- editor ----------
+    async function fromFile(file) {
+      if (!file) return;
+      let img;
+      try { img = await loadImage(file); } catch (e) { api.flash(e.message); return; }
+      const { keep, read } = prepare(img.im);
+      URL.revokeObjectURL(img.url);
+      const bytes = await toJpeg(keep);
+      draft = { t: { kind: 'combo' }, found: {}, bytes, preview: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })), reading: 0, status: 'Starting the ticket reader…' };
+      editor();
+      try {
+        const w = await getWorker((m) => { if (!draft) return; if (m.status === 'recognizing text') { draft.reading = m.progress; draft.status = `Reading the ticket… ${Math.round(m.progress * 100)}%`; } else if (/load|initializ/i.test(m.status)) draft.status = 'Loading the ticket reader (first time only)…'; prog(); });
+        const { data } = await w.recognize(read);
+        if (!draft) return;
+        const { out, found } = parseTicket(data.text);
+        Object.assign(draft.t, out, { ocr_text: data.text.trim() });
+        draft.found = found; reconcile(draft.t, draft.found);
+        if (+draft.t.trailer_lb > 0) draft.t.kind = 'combo'; else if (draft.t.trailer_lb != null && +draft.t.trailer_lb === 0) draft.t.kind = 'truck';
+        const n = ['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb'].filter((k) => draft.found[k] === 'read').length;
+        draft.status = n ? `Read ${n} of 4 weights${draft.found.ticket_no ? ' and the ticket number' : ''}. Check each figure against the ticket before saving.` : 'Couldn\'t pick out the weights. Type them in from the ticket (the text that was read is below).';
+      } catch (e) { if (draft) draft.status = e.message; }
+      if (draft) { draft.reading = null; editor(); }
+    }
+    function prog() { const p = $('#tkProg'); if (!p || !draft) return; p.querySelector('span').textContent = draft.status; const b = p.querySelector('i'); if (b) b.style.width = Math.round((draft.reading || 0) * 100) + '%'; }
+    function editor() {
+      const box = $('#tkEdit');
+      if (!draft) { box.innerHTML = ''; return; }
+      const t = draft.t, f = draft.found, tag = (k) => (f[k] === 'read' ? '<small class="tk-read">read</small>' : f[k] === 'calc' ? '<small class="tk-calc">calculated</small>' : '');
+      const inp = (k, label, type = 'text', x = '') => `<label>${label} ${tag(k)}<input data-k="${k}" type="${type}" ${type === 'number' ? 'min="0" step="10" inputmode="numeric"' : ''} value="${esc(t[k] ?? '')}" ${x}></label>`;
+      const off = sumOff(t);
+      box.innerHTML = `<div class="tk-ed">
+${draft.preview ? `<a class="tk-shot" href="${draft.preview}" target="_blank" rel="noopener" title="Open the photo full size"><img src="${draft.preview}" alt="Scale ticket photo"></a>` : ''}
+<div>
+${draft.reading != null ? `<div class="tk-prog" id="tkProg" role="status"><span>${esc(draft.status)}</span><b><i style="width:${Math.round((draft.reading || 0) * 100)}%"></i></b></div>` : draft.status ? `<p class="hint" role="status">${esc(draft.status)}</p>` : ''}
+<div class="grid">
+<label>What was weighed<select data-k="kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'Drive axle (truck rear), lb', 'number')}${inp('trailer_lb', 'Trailer axle(s), lb', 'number')}${inp('gross_lb', 'Gross, lb', 'number')}
+</div>
+<p class="tk-sum ${off == null ? '' : Math.abs(off) <= 20 ? 'ok' : 'warn'}" id="tkSum">${off == null ? '' : Math.abs(off) <= 20 ? 'Axles add up to the gross.' : `Axles add up to ${fmt(Math.abs(off))} lb ${off > 0 ? 'more' : 'less'} than the gross: check the figures against the ticket.`}</p>
+<div class="grid">${inp('weighed_at', 'Date and time on the ticket')}${inp('location', 'Scale location')}${inp('ticket_no', 'Ticket #')}${inp('weigh_no', 'Weigh # (2+ = reweigh)', 'number', 'step="1" max="9"')}${inp('scale_no', 'Scale #')}</div>
+<label>Notes<textarea data-k="notes" rows="2" placeholder="e.g. loaded for the Saturday job, WDH bars on 5 links">${esc(t.notes || '')}</textarea></label>
+<details ${t.ocr_text ? '' : 'hidden'}><summary>Text read from the photo</summary><textarea data-k="ocr_text" rows="8" class="tk-ocr">${esc(t.ocr_text || '')}</textarea><button type="button" id="tkReparse">Read the weights from this text again</button></details>
+<div class="btns"><button type="button" class="pri" id="tkSave" ${draft.reading != null ? 'disabled' : ''}>${t.id ? 'Save changes' : 'Save ticket'}</button><button type="button" id="tkCancel">Cancel</button>${t.id ? '<button type="button" id="tkDel" class="danger">Delete</button>' : ''}</div>
+</div></div>`;
+      box.querySelectorAll('[data-k]').forEach((el) => el.addEventListener('input', () => {
+        const k = el.dataset.k; t[k] = el.value; if (f[k]) delete f[k];
+        if (/_lb$/.test(k)) { const o = sumOff(t), s = $('#tkSum'); s.className = 'tk-sum ' + (o == null ? '' : Math.abs(o) <= 20 ? 'ok' : 'warn'); s.textContent = o == null ? '' : Math.abs(o) <= 20 ? 'Axles add up to the gross.' : `Axles add up to ${fmt(Math.abs(o))} lb ${o > 0 ? 'more' : 'less'} than the gross: check the figures against the ticket.`; }
+      }));
+      $('#tkCancel').onclick = () => { if (draft && draft.preview && !draft.t.id) URL.revokeObjectURL(draft.preview); draft = null; editor(); };
+      $('#tkSave').onclick = save;
+      if ($('#tkDel')) $('#tkDel').onclick = () => del(t.id);
+      if ($('#tkReparse')) $('#tkReparse').onclick = () => { const { out, found } = parseTicket(t.ocr_text); for (const k of ['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb']) { delete t[k]; delete f[k]; } Object.assign(t, out); Object.assign(f, found); reconcile(t, f); editor(); };
+    }
+    function save() {
+      const t = draft.t;
+      if (!['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb'].some((k) => +t[k] > 0)) { api.flash('Enter at least one weight from the ticket'); return; }
+      if (!t.id) { const s = api.snapshot(t.kind); t.plan = s; t.truck_name = s.truck; t.trailer_name = s.trailer; }
+      try {
+        const id = store().saveTicket(t, draft.bytes, 'image/jpeg');
+        if (draft.preview && !t.id) URL.revokeObjectURL(draft.preview);
+        cmp = new Set([id]); draft = null; editor(); renderList(); api.flash('Ticket saved');
+      } catch (e) { console.error(e); api.flash('Could not save the ticket'); }
+    }
+    function del(id) {
+      if (!confirm('Delete this scale ticket and its photo?')) return;
+      store().deleteTicket(id); cmp.delete(id); if (draft && draft.t.id === id) draft = null; editor(); renderList(); api.flash('Ticket deleted');
+    }
+    function edit(id) {
+      const t = list.find((x) => x.id === id); if (!t) return;
+      const blob = store().ticketImage(id);
+      draft = { t: { ...t }, found: {}, bytes: undefined, preview: blob ? URL.createObjectURL(blob) : null, reading: null, status: '' };
+      urls.push(draft.preview); editor(); $('#tkEdit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ---------- catalog ----------
+    function renderList() {
+      urls.forEach((u) => u && URL.revokeObjectURL(u)); urls = [];
+      try { list = store().listTickets(); } catch (e) { console.error(e); list = []; }
+      for (const id of [...cmp]) if (!list.some((t) => t.id === id)) cmp.delete(id);
+      const box = $('#tkList');
+      box.innerHTML = list.length ? `<p class="hint" style="margin:0 0 8px">Tick tickets to compare. One ticket is checked against the plan; two or more are lined up side by side.</p><ul class="tk-list">${list.map((t) => {
+        let thumb = ''; if (t.has_image) { const b = store().ticketImage(t.id); if (b) { const u = URL.createObjectURL(b); urls.push(u); thumb = `<img src="${u}" alt="" loading="lazy">`; } }
+        return `<li class="${cmp.has(t.id) ? 'on' : ''}"><label class="tk-pick"><input type="checkbox" data-cmp="${t.id}" ${cmp.has(t.id) ? 'checked' : ''} aria-label="Compare the ticket from ${esc(title(t))}"></label><div class="tk-th">${thumb || '<span>No photo</span>'}</div>
+<div class="tk-info"><b>${esc(title(t))}</b>${t.weigh_no > 1 ? ' <small class="tk-calc">reweigh</small>' : ''}<br><span>${esc([KIND[t.kind], t.location, t.ticket_no ? 'Ticket ' + t.ticket_no : ''].filter(Boolean).join(' · '))}</span><br>
+<span>Steer ${lb(t.steer_lb)} · Drive ${lb(t.drive_lb)}${t.kind !== 'truck' ? ' · Trailer ' + lb(t.trailer_lb) : ''} · <b>Gross ${lb(t.gross_lb)}</b></span></div>
+<div class="tk-act"><button type="button" data-edit="${t.id}">Open</button></div></li>`;
+      }).join('')}</ul>` : '<p class="hint" style="margin:0">No tickets yet. Weigh the rig, then photograph the ticket.</p>';
+      renderCmp();
+    }
+    root.addEventListener('change', (e) => { const c = e.target.closest('[data-cmp]'); if (!c) return; const id = +c.dataset.cmp; if (c.checked) cmp.add(id); else cmp.delete(id); c.closest('li').classList.toggle('on', c.checked); renderCmp(); });
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-edit]'); if (b) edit(+b.dataset.edit); });
+
+    // ---------- compare ----------
+    const pct = (a, b) => (b > 0 ? Math.round(a / b * 100) + '%' : '–');
+    const diff = (a, b) => (a == null || b == null || !isFinite(a) || !isFinite(b) ? '–' : (a - b > 0 ? '+' : a - b < 0 ? '−' : '') + fmt(Math.abs(Math.round(a - b))) + ' lb');
+    const st = (v, cap) => (!(cap > 0) || v == null ? '' : v > cap ? 'bad' : v > cap * .92 ? 'warn' : 'ok');
+    function renderCmp() {
+      const box = $('#tkCmp'), sel = list.filter((t) => cmp.has(t.id)).reverse(); // oldest first
+      if (!sel.length) { box.innerHTML = ''; return; }
+      const n = (v) => (v === '' || v == null ? null : +v);
+      if (sel.length === 1) {
+        const t = sel[0], p = t.plan || api.snapshot(t.kind), R = p.ratings || {}, combo = t.kind !== 'truck';
+        const truckW = n(t.steer_lb) != null && n(t.drive_lb) != null ? n(t.steer_lb) + n(t.drive_lb) : null;
+        const rows = [
+          ['Front axle (steer)', n(t.steer_lb), p.F, R.fawr, 'FAWR'],
+          ['Rear axle (drive)', n(t.drive_lb), p.R, R.rawr, 'RAWR'],
+          ['Truck total (steer + drive)', truckW, p.F + p.R, R.gvwr, 'GVWR'],
+        ].concat(combo ? [['Trailer axles', n(t.trailer_lb), p.Ta, R.trAx, 'axle ratings'], ['Gross (whole rig)', n(t.gross_lb), p.GCW, R.gcwr, 'GCWR']] : [['Gross', n(t.gross_lb), p.F + p.R, R.gvwr, 'GVWR']]);
+        const bad = rows.filter(([, v, , cap]) => st(v, cap) === 'bad');
+        box.innerHTML = `<h3>${esc(title(t))}: ticket against the plan</h3><p class="hint" style="margin:0 0 8px">Planned figures are the planner's prediction for ${esc(p.truck || 'the truck')}${combo && p.trailer ? ' towing ' + esc(p.trailer) : ''}, saved with the ticket.</p>
+<div class="scroll"><table class="stack tk-tab"><thead><tr><th>Measure</th><th>Scale</th><th>Planned</th><th>Scale − plan</th><th>Rating</th><th>Use</th></tr></thead><tbody>${rows.map(([lab, v, pl, cap, cn]) => `<tr class="${st(v, cap)}"><td>${lab}</td><td class="n"><b>${lb(v)}</b></td><td class="n">${lb(Math.round(pl))}</td><td class="n">${diff(v, pl)}</td><td class="n">${cap > 0 ? fmt(cap) + ' lb ' + cn : '–'}</td><td class="n">${v != null ? pct(v, cap) : '–'}</td></tr>`).join('')}</tbody></table></div>
+${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p.TW))} lb of tongue weight. A single hooked-up ticket can't show tongue weight: unhook the trailer, reweigh the truck alone, then compare the two tickets.</p>` : ''}
+<ul class="checks">${bad.length ? bad.map(([lab, v, , cap, cn]) => `<li class="bad"><span>${lab} is ${fmt(v - cap)} lb over the ${cn}.</span></li>`).join('') : rows.some(([, v, , cap]) => cap > 0 && v != null) ? '<li class="ok"><span>Every weighed figure is within its rating.</span></li>' : ''}</ul>`;
+        return;
+      }
+      // two or more tickets side by side
+      const F = [['Steer (front axle)', 'steer_lb'], ['Drive (rear axle)', 'drive_lb'], ['Trailer axles', 'trailer_lb'], ['Gross', 'gross_lb']];
+      const two = sel.length === 2;
+      let html = `<h3>${sel.length} tickets side by side</h3><div class="scroll"><table class="stack tk-tab"><thead><tr><th>Measure</th>${sel.map((t) => `<th>${esc(title(t))}<br><small>${esc(KIND[t.kind])}</small></th>`).join('')}${two ? '<th>Change (2nd − 1st)</th>' : ''}</tr></thead><tbody>${F.map(([lab, k]) => `<tr><td>${lab}</td>${sel.map((t) => `<td class="n">${lb(t[k])}</td>`).join('')}${two ? `<td class="n">${diff(n(sel[1][k]), n(sel[0][k]))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+      // hooked up vs truck alone: the real tongue and trailer weights
+      const hook = sel.find((t) => t.kind === 'combo' && +t.trailer_lb > 0), alone = sel.find((t) => t.kind === 'truck' || (t !== hook && !(+t.trailer_lb > 0)));
+      if (two && hook && alone && hook !== alone) {
+        const tw = (+hook.steer_lb + +hook.drive_lb) - (+alone.steer_lb + +alone.drive_lb), trailerW = +hook.gross_lb - +alone.gross_lb, fl = +alone.steer_lb - +hook.steer_lb;
+        const p = hook.plan || {}, lo = p.range ? p.range[0] : 10, hi = p.range ? p.range[1] : 15, twp = trailerW > 0 ? tw / trailerW * 100 : 0;
+        html += `<h3>From these two weighs</h3><ul class="checks">
+<li class="${twp >= lo && twp <= hi ? 'ok' : twp < lo ? 'bad' : 'warn'}"><span>Tongue weight about <b>${fmt(Math.round(tw))} lb</b>, ${twp.toFixed(1)}% of a ${fmt(Math.round(trailerW))} lb trailer (target ${lo}–${hi}%).${p.TW > 0 ? ` The plan predicted ${fmt(Math.round(p.TW))} lb.` : ''}</span></li>
+<li class="${p.ratings && ((p.ratings.tw > 0 && tw > p.ratings.tw) || (p.ratings.trGvwr > 0 && trailerW > p.ratings.trGvwr)) ? 'bad' : 'ok'}"><span>Trailer weight ${fmt(Math.round(trailerW))} lb${p.ratings && p.ratings.trGvwr ? ` (trailer GVWR ${fmt(p.ratings.trGvwr)} lb${trailerW > p.ratings.trGvwr ? `: ${fmt(Math.round(trailerW - p.ratings.trGvwr))} lb over` : ''})` : ''}${p.ratings && p.ratings.tw > 0 ? `; hitch rated for ${fmt(p.ratings.tw)} lb tongue` : ''}.</span></li>
+<li class="${fl > 0 && p.wdh ? (fl / Math.max(1, (+alone.steer_lb)) > .1 ? 'warn' : 'ok') : 'ok'}"><span>Hooking up ${fl >= 0 ? 'took' : 'added'} ${fmt(Math.abs(Math.round(fl)))} lb ${fl >= 0 ? 'off' : 'onto'} the front axle${p.wdh ? '. With a weight-distribution hitch, aim to put back at least half of what the tongue removes (adjust the bars and reweigh)' : ''}.</span></li></ul>`;
+      } else if (two) html += '<p class="hint">For real tongue weight, compare a hooked-up ticket with a truck-alone ticket from the same day.</p>';
+      box.innerHTML = html;
+    }
+
+    // ---------- wiring ----------
+    const pick = (inp) => inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; fromFile(f); });
+    pick($('#tkCam')); pick($('#tkFile'));
+    $('#tkManual').onclick = () => { draft = { t: { kind: api.snapshot('combo').trailer ? 'combo' : 'truck' }, found: {}, bytes: undefined, preview: null, reading: null, status: '' }; editor(); };
+    const zone = $('#tkCap');
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drop'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
+    zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drop'); const f = [...(e.dataTransfer.files || [])].find((x) => /^image\//.test(x.type)); if (f) fromFile(f); });
+    renderList();
+    return { refresh: renderList, parse: parseTicket, list: () => list };
+  };
+  window.TowTickets.parse = parseTicket;
+  window.TowTickets.reconcile = reconcile;
+})();
+</script>
+<script>/*
  * Tow Rig Planner — application logic.
  *
  * Reference data (trucks, trailers, cargo, materials, state laws, rentals, tie-downs, checklists)
@@ -2055,7 +2433,7 @@ function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
  if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
  items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.3},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.3},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
- route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
+ route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 if(!S||!S.truck||!S.items)S=sample();else uid=Math.max(0,...S.items.map(i=>i.id))+1;
@@ -2742,7 +3120,7 @@ $('#clReset').onclick=()=>{S.check={};save();renderChecklist()};
 // ---------- report / PDF ----------
 const META=[['mName','name'],['mRent','rent'],['mRes','res'],['mTruck','truck'],['mTrailer','trailer'],['mPick','pick'],['mRet','ret'],['mNotes','notes']];
 META.forEach(([id,k])=>{$('#'+id).oninput=e=>{S.meta[k]=e.target.value.slice(0,600);save()}});
-[['pCheck','check'],['pLaws','laws'],['pPlan','plan'],['pRig','rig']].forEach(([id,k])=>{$('#'+id).onchange=e=>{S.pdf[k]=e.target.checked;save()}});
+[['pCheck','check'],['pLaws','laws'],['pPlan','plan'],['pRig','rig'],['pTk','tickets']].forEach(([id,k])=>{$('#'+id).onchange=e=>{S.pdf[k]=e.target.checked;save()}});
 let DL=null,dlReady=false;
 (async()=>{try{if(window.claude&&window.claude.use)DL=await window.claude.use('downloads')}catch(e){}dlReady=true;pdfUI()})();
 function pdfUI(){const b=$('#pdfGo'),m=$('#pdfMsg');if(!dlReady){m.textContent='Getting the PDF tool ready…';return}
@@ -2796,6 +3174,12 @@ async function buildPdf(){
  table(['Measure','Weight','Rating','Use','Status'],(c.none?[]:[['Tongue weight',fmt(c.TW)+' lb',`${range(r)[0]}-${range(r)[1]}% target`,c.twPct.toFixed(1)+'%',(()=>{const[lo,hi]=range(r);const s=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';return[{ok:'OK',warn:'High',bad:c.twPct<lo?'Low':'Too high'}[s],scol[s]]})()]]).concat(rowsFor(c).map(([n,v,cap,,wa])=>{const s=status(v,cap,wa);return[n,fmt(v)+' lb',fmt(cap)+' lb',Math.round(v/cap*100)+'%',[{ok:'OK',warn:'Near limit',bad:'OVER'}[s],scol[s]]]})),[160,85,95,55,-(CW-395)]);
  if(!c.none)para(`Side-to-side balance: ${sideTxt(c)}.${c.g.conv?` Tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; WDH restores ${fmt(c.unloaded-c.frontLoss)} lb`:''}.`:''}`,9.5);
  head('Warnings');if(L.length)L.forEach(([s,m])=>para((s==='bad'?'[FAIL] ':s==='info'?'[NOTE] ':'[WARN] ')+m,10,false,scol[s]||[93,101,107]));else para(c.none?'No warnings. Every truck rating is within limits.':'No warnings. Every rating is within limits and tongue weight is in range.',10,false,scol.ok);
+ if(S.pdf.tickets){let TK=[];try{TK=TowDB.user.listTickets()}catch(e){}
+  if(TK.length){head('Scale tickets');const lbs=v=>v==null||v===''?'-':fmt(+v);
+   table(['Weighed','Where / ticket','Steer','Drive','Trailer','Gross'],TK.slice(0,12).map(k=>[(k.weighed_at||new Date(k.created_at).toLocaleDateString())+(k.kind==='truck'?' (truck alone)':''),[k.location,k.ticket_no?'#'+k.ticket_no:'',k.weigh_no>1?'reweigh':''].filter(Boolean).join(' ')||'-',lbs(k.steer_lb),lbs(k.drive_lb),k.kind==='truck'?'-':lbs(k.trailer_lb),lbs(k.gross_lb)]),[110,CW-110-4*62,-62,-62,-62,-62]);
+   const hk=TK.find(k=>k.kind==='combo'&&+k.trailer_lb>0),al=hk&&TK.find(k=>k.kind==='truck'&&Math.abs(new Date(k.created_at)-new Date(hk.created_at))<36e5*24);
+   if(hk&&al){const tw=(+hk.steer_lb+ +hk.drive_lb)-(+al.steer_lb+ +al.drive_lb),trw=+hk.gross_lb-+al.gross_lb;if(trw>0)para(`From the latest hooked-up and truck-alone tickets: tongue weight about ${fmt(Math.round(tw))} lb (${(tw/trw*100).toFixed(1)}% of a ${fmt(Math.round(trw))} lb trailer).`,9.5)}
+   if(TK.length>12)para(`Plus ${TK.length-12} older ticket${TK.length>13?'s':''} saved on this device.`,8.5,false,[93,101,107])}}
  if(S.pdf.rig){head('Rigging plan');const R=rigAll();
   if(!R.length)para('No items loaded.',10);else{
   para('Tie-down counts and ratings per 49 CFR 393.100-393.136 and WSTDA T-1. Credited WLL must be at least half the item weight; direct tie-downs count half their WLL, over-the-top straps to the opposite side count in full.',8.5,false,[93,101,107]);
@@ -2876,7 +3260,7 @@ function render(full=true){const c=compute();safe(renderPlan,c);if(p3on)safe(()=
 function init(){truckOpts('');trailerOpts();$('#qPeople').value=S.cab.n;
  $('#rFrom').value=S.route.from;$('#rVia').value=S.route.via;$('#rTo').value=S.route.to;$('#rMph').value=S.route.mph;$('#rMpg').value=S.route.mpg;
  $('#fTruckOn').checked=S.find.truck;$('#fTrailerOn').checked=S.find.trailer;$('#fTruckCat').value=S.find.cat;$('#fSameType').checked=S.find.same;$('#fStaged').checked=S.find.staged;
- META.forEach(([id,k])=>{$('#'+id).value=S.meta[k]||''});$('#rDays').value=S.rent.days;$('#rTrip').value=S.rent.trip;$('#rMiles').value=S.rent.miles;$('#rProt').checked=S.rent.prot;$('#bMat').value=S.bulk.m;$('#bWet').value=S.bulk.wet;$('#bYd').value=S.bulk.yd;$('#bDepth').value=S.bulk.depth;$('#showDims').checked=S.showDims;$('#pCheck').checked=S.pdf.check;$('#pLaws').checked=S.pdf.laws;$('#pPlan').checked=S.pdf.plan;$('#pRig').checked=S.pdf.rig;$('#gPref').value=S.rig.pref;$('#gAnc').value=S.rig.anc;$('#gUnm').checked=S.rig.unm;$('#gShow').checked=S.rig.show;
+ META.forEach(([id,k])=>{$('#'+id).value=S.meta[k]||''});$('#rDays').value=S.rent.days;$('#rTrip').value=S.rent.trip;$('#rMiles').value=S.rent.miles;$('#rProt').checked=S.rent.prot;$('#bMat').value=S.bulk.m;$('#bWet').value=S.bulk.wet;$('#bYd').value=S.bulk.yd;$('#bDepth').value=S.bulk.depth;$('#showDims').checked=S.showDims;$('#pCheck').checked=S.pdf.check;$('#pLaws').checked=S.pdf.laws;$('#pPlan').checked=S.pdf.plan;$('#pRig').checked=S.pdf.rig;$('#pTk').checked=S.pdf.tickets!==false;$('#gPref').value=S.rig.pref;$('#gAnc').value=S.rig.anc;$('#gUnm').checked=S.rig.unm;$('#gShow').checked=S.rig.show;
  buildForms();normalize();truckInfo();trailerUI();renderChecklist();renderRigCheck();render();renderRoute();renderRent();pdfUI()}
 // ---------- my saved trailers ----------
 const cleanName=n=>(n||'My trailer').replace(/ \(edited\)$/,'');
@@ -2904,6 +3288,11 @@ $('#myTr').addEventListener('change',async e=>{if(e.target.id!=='myImp')return;c
 
 // ---------- tool-wide refresh / reset ----------
 let fmT=0;const flash=t=>{const m=$('#fMsg');m.textContent=t;clearTimeout(fmT);fmT=setTimeout(()=>m.textContent='',2200)};
+// scale tickets (js/tickets.js): the plan's predicted axle loads and ratings are saved with each ticket for comparison
+let tickets=null;try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
+ const c=alone?compute({trailer:NONE,items:S.items.filter(i=>i.zone!=='trailer')}):compute();
+ return{truck:t.name||'Custom truck',trailer:alone?null:(r.name||'Custom trailer'),F:Math.round(c.F),R:Math.round(c.R),Ta:Math.round(c.Ta),GCW:Math.round(c.GCW),TW:Math.round(c.TW),range:range(r).slice(0,2),wdh:!alone&&r.type==='bp'&&!!S.wdh.on,
+  ratings:{fawr:t.fawr,rawr:t.rawr,gvwr:t.gvwr,gcwr:t.gcwr,tw:t.tw,trAx:alone?0:r.axles*r.axcap,trGvwr:alone?0:r.gvwr}}}})}catch(e){console.error('tickets',e)}
 const resetRig=()=>{S.rig={...sample().rig,k:{}}};
 $('#fRef').onclick=()=>{try{normalize();save();init();flash('All sections recalculated')}catch(e){console.error(e);flash('Refresh hit an error; try Reset')}};
 $('#gReset').onclick=()=>{resetRig();save();init();flash('Rigging options reset')};

@@ -26,6 +26,8 @@ swap('<script src="vendor/sql.js/sql-wasm.js"></script>',
 swap('<script src="js/db.js"></script>', inlineScript(read('js/db.js')));
 // three.js is lazy-loaded on the web; inline it here so the 3D view works with no server
 swap('<script src="js/plan3d.js"></script>', inlineScript(read('vendor/three/three.min.js')) + '\n' + inlineScript(read('js/plan3d.js')));
+// scale tickets: the ticket reader (Tesseract, ~11 MB) is not inlined; the offline file asks for typed figures instead
+swap('<script src="js/tickets.js"></script>', inlineScript(read('js/tickets.js')));
 swap('<script src="js/app.js"></script>', inlineScript(read('js/app.js')));
 
 const out = path.join(root, 'offline', 'tow-rig-planner-offline.html');

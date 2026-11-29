@@ -74,6 +74,28 @@
     // v2: deck and interior / side heights (in) for saved trailers; NULL = use the default for the type
     `ALTER TABLE saved_trailers ADD COLUMN deck_h_in REAL;
      ALTER TABLE saved_trailers ADD COLUMN interior_h_in REAL;`,
+    // v3: CAT scale (and other certified scale) tickets: photo, the text read from it, and the weights
+    `CREATE TABLE scale_tickets (
+       id          INTEGER PRIMARY KEY,
+       created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+       weighed_at  TEXT,                -- date and time printed on the ticket, as entered
+       location    TEXT,                -- truck stop / city and state
+       scale_no    TEXT,
+       ticket_no   TEXT,
+       weigh_no    INTEGER,             -- 1 = first weigh, 2+ = reweigh
+       kind        TEXT NOT NULL DEFAULT 'combo' CHECK (kind IN ('combo','truck','other')),  -- truck + trailer, truck alone
+       steer_lb    REAL,                -- steer axle (truck front axle)
+       drive_lb    REAL,                -- drive axle(s) (truck rear axle)
+       trailer_lb  REAL,                -- trailer axle(s)
+       gross_lb    REAL,
+       truck_name  TEXT,                -- what the plan had selected when the ticket was saved
+       trailer_name TEXT,
+       plan        TEXT,                -- JSON: the plan's predicted axle loads and ratings at save time
+       notes       TEXT,
+       ocr_text    TEXT,                -- full text read from the photo (editable)
+       image       BLOB,                -- JPEG, downscaled
+       image_type  TEXT
+     );`,
   ];
 
   let SQL = null;
@@ -329,6 +351,45 @@
       user = db;
       user.run('PRAGMA foreign_keys = ON');
       await persistNow();
+    },
+
+    /** Scale tickets without their photos, newest weigh first. */
+    listTickets() {
+      return rows(user, `SELECT id, created_at, weighed_at, location, scale_no, ticket_no, weigh_no, kind, steer_lb, drive_lb,
+        trailer_lb, gross_lb, truck_name, trailer_name, plan, notes, ocr_text, image IS NOT NULL AS has_image
+        FROM scale_tickets ORDER BY created_at DESC, id DESC`).map((r) => ({ ...r, plan: (() => { try { return r.plan ? JSON.parse(r.plan) : null; } catch (_) { return null; } })() }));
+    },
+    /** A ticket's photo as a Blob, or null. */
+    ticketImage(id) {
+      const st = user.prepare('SELECT image, image_type FROM scale_tickets WHERE id = ?');
+      try {
+        st.bind([id]);
+        if (!st.step()) return null;
+        const [img, type] = st.get();
+        return img ? new Blob([img], { type: type || 'image/jpeg' }) : null;
+      } finally {
+        st.free();
+      }
+    },
+    /** Inserts (no id) or updates a ticket; image is a Uint8Array, or undefined to keep the stored one. Returns the id. */
+    saveTicket(t, image, imageType) {
+      const f = ['weighed_at', 'location', 'scale_no', 'ticket_no', 'weigh_no', 'kind', 'steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb', 'truck_name', 'trailer_name', 'plan', 'notes', 'ocr_text'];
+      const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
+      const val = (k) => (k.endsWith('_lb') || k === 'weigh_no' ? num(t[k]) : k === 'plan' ? (t.plan ? JSON.stringify(t.plan) : null) : k === 'kind' ? (['combo', 'truck', 'other'].includes(t.kind) ? t.kind : 'other') : t[k] == null ? null : String(t[k]));
+      let id = t.id;
+      if (id) {
+        user.run(`UPDATE scale_tickets SET ${f.map((k) => k + ' = ?').join(', ')} WHERE id = ?`, [...f.map(val), id]);
+        if (image !== undefined) user.run('UPDATE scale_tickets SET image = ?, image_type = ? WHERE id = ?', [image, imageType || 'image/jpeg', id]);
+      } else {
+        user.run(`INSERT INTO scale_tickets (${f.join(', ')}, image, image_type) VALUES (${f.map(() => '?').join(', ')}, ?, ?)`, [...f.map(val), image || null, image ? imageType || 'image/jpeg' : null]);
+        id = scalar(user, 'SELECT last_insert_rowid()');
+      }
+      schedulePersist();
+      return id;
+    },
+    deleteTicket(id) {
+      user.run('DELETE FROM scale_tickets WHERE id = ?', [id]);
+      schedulePersist();
     },
 
     flush: persistNow,

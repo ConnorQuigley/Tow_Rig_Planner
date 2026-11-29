@@ -195,3 +195,30 @@ button.sec-t:focus-visible{outline:3px solid var(--yel);outline-offset:4px}
  #plan{touch-action:pan-y}
 }
 @media print{.plan-wrap{padding:0;margin:0}.plan-wrap::before,.plan-wrap::after{display:none}}
+/* scale tickets */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
+label.btn{display:inline-flex;align-items:center;justify-content:center;position:relative;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1.2}
+label.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
+label.btn:focus-within{outline:3px solid var(--yel);outline-offset:2px}
+.bg-card label.btn:not(.pri),.bg-card .card label.btn:not(.pri){background:var(--bg)}
+.tk-btns{margin:4px 0 6px}
+#tkCap.drop{outline:2px dashed var(--yel);outline-offset:4px}
+.tk-ed{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:560px){.tk-ed{grid-template-columns:minmax(0,1fr)}}
+.tk-shot img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.tk-prog{margin-bottom:10px;font-size:14px}.tk-prog b{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.tk-prog i{display:block;height:100%;background:var(--yel);transition:width .2s}
+.tk-read,.tk-calc{font-weight:700;font-size:11px;padding:1px 6px;border-radius:9px;margin-left:4px;vertical-align:1px}
+.tk-read{background:color-mix(in srgb,var(--grn) 18%,transparent);color:var(--grn)}.tk-calc{background:color-mix(in srgb,var(--amb) 18%,transparent);color:var(--amb)}
+.tk-sum{margin:8px 0 10px;font-size:14px;font-weight:600;min-height:1em}.tk-sum.ok{color:var(--grn)}.tk-sum.warn{color:var(--amb)}
+.tk-ocr{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.tk-ed details{margin:8px 0}.tk-ed details button{margin-top:6px}
+button.danger{color:var(--red)}
+.tk-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tk-list li{display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tk-list li.on{border-color:var(--yel);box-shadow:0 0 0 1px var(--yel)}
+.tk-pick{display:flex;align-items:center;min-height:44px}.tk-pick input{margin:0}
+.tk-th{width:64px;height:64px;border-radius:6px;overflow:hidden;background:var(--card);display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center}.tk-th img{width:100%;height:100%;object-fit:cover}
+.tk-info{font-size:14px;line-height:1.4}.tk-info span{color:var(--mute)}.tk-info b{color:var(--ink)}
+@media(max-width:480px){.tk-list li{grid-template-columns:auto 52px minmax(0,1fr)}.tk-th{width:52px;height:52px}.tk-act{grid-column:2/-1}}
+.tk-cmp:not(:empty){margin-top:18px;padding:16px;border-radius:12px;background:var(--card)}
+.tk-cmp h3{margin-top:4px}.tk-tab tr.bad td{color:var(--red)}.tk-tab tr.warn td{color:var(--amb)}

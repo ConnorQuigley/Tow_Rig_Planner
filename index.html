@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=6121b4d77b">
+<link rel="stylesheet" href="css/styles.css?v=dd4848a959">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -179,7 +179,26 @@
 <div class="btns"><button id="rcReset">Clear all ticks</button></div>
 </div></section>
 
-<section class="band" id="report"><div class="wrap">
+<section class="band" id="scale"><div class="wrap">
+<h2>Scale tickets</h2>
+<p class="sub">Weigh the loaded rig at a CAT Scale (or any certified scale), photograph the ticket, and the planner reads the weights off it. Tickets are kept on this device with their photos, and you can check them against the plan or against each other.</p>
+<div class="two tk-two">
+<div class="card" id="tkCap"><h3>Add a ticket</h3>
+<div class="btns tk-btns"><label class="btn pri">Take a photo<input type="file" accept="image/*" capture="environment" id="tkCam" class="sr"></label><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
+<p class="hint">Lay the ticket flat in good light and fill the frame. The text is read on this device; nothing is uploaded. Always check the figures against the paper ticket.</p>
+<div id="tkEdit"></div>
+</div>
+<div class="card"><h3>Saved tickets</h3><div id="tkList"></div></div>
+</div>
+<div id="tkCmp" class="tk-cmp"></div>
+<details class="mt-6"><summary>How to weigh a pickup and trailer on a CAT Scale</summary><ul class="tight">
+<li>Pull on with the truck's front axle on the first platform, the rear axle on the second and the trailer axles on the third. The ticket's <b>Steer</b> is the front axle, <b>Drive</b> the rear axle and <b>Trailer</b> the trailer axles.</li>
+<li>For tongue weight, weigh hooked up first, then unhook the trailer and weigh the truck alone (a reweigh at the same scale within 24 hours is discounted). Tick both tickets here to see the real tongue and trailer weight.</li>
+<li>With a weight-distribution hitch, a third weigh hooked up with the bars off shows how much front-axle weight the bars put back.</li>
+<li>Weigh with people, fuel and gear aboard as you'll travel. Compare each axle with the door-jamb ratings (FAWR, RAWR) and the gross with GCWR.</li></ul></details>
+</div></section>
+
+<section class="band bg-card" id="report"><div class="wrap">
 <h2>PDF report</h2>
 <p class="sub">A dated record of the rig, the load plan, every weight against its rating and any warnings. Useful at a rental counter, for an employer, or to keep with the trip paperwork. The date, time and time zone are stamped when you create it.</p>
 <div class="grid">
@@ -195,6 +214,7 @@
 <div class="mt-8">
 <label class="chk"><input type="checkbox" id="pCheck">Include the gear checklist</label>
 <label class="chk"><input type="checkbox" id="pLaws">Include state laws for the planned route</label>
+<label class="chk"><input type="checkbox" id="pTk">Include saved scale tickets</label>
 <label class="chk"><input type="checkbox" id="pRig">Include the rigging plan and rigging checklist</label>
 <label class="chk"><input type="checkbox" id="pPlan">Include the load plan drawing</label>
 <p class="hint">The checklists print last, on their own sheet: the gear checklist on the front and the rigging checklist on the back. The sheet always starts on an odd page (a blank page is added if needed), so with two-sided printing it comes out as one loose sheet you can hand to whoever is rigging.</p>
@@ -203,7 +223,7 @@
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band bg-card" id="practices"><div class="wrap">
+<section class="band" id="practices"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>
@@ -234,8 +254,9 @@
 
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/sql.js/sql-wasm.js"></script>
-<script src="js/db.js?v=49539cfb57" data-db-version="2d33caf5dc"></script>
+<script src="js/db.js?v=57c89ec4ec" data-db-version="2d33caf5dc"></script>
 <script src="js/plan3d.js?v=e35fb1b567"></script>
-<script src="js/app.js?v=8214b2f158"></script>
+<script src="js/tickets.js?v=e6e1841aeb"></script>
+<script src="js/app.js?v=c6c94a1eea"></script>
 </body>
 </html>

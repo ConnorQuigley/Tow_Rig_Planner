@@ -54,7 +54,7 @@ function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
  if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
  items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.3},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.3},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
- route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
+ route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 if(!S||!S.truck||!S.items)S=sample();else uid=Math.max(0,...S.items.map(i=>i.id))+1;
@@ -741,7 +741,7 @@ $('#clReset').onclick=()=>{S.check={};save();renderChecklist()};
 // ---------- report / PDF ----------
 const META=[['mName','name'],['mRent','rent'],['mRes','res'],['mTruck','truck'],['mTrailer','trailer'],['mPick','pick'],['mRet','ret'],['mNotes','notes']];
 META.forEach(([id,k])=>{$('#'+id).oninput=e=>{S.meta[k]=e.target.value.slice(0,600);save()}});
-[['pCheck','check'],['pLaws','laws'],['pPlan','plan'],['pRig','rig']].forEach(([id,k])=>{$('#'+id).onchange=e=>{S.pdf[k]=e.target.checked;save()}});
+[['pCheck','check'],['pLaws','laws'],['pPlan','plan'],['pRig','rig'],['pTk','tickets']].forEach(([id,k])=>{$('#'+id).onchange=e=>{S.pdf[k]=e.target.checked;save()}});
 let DL=null,dlReady=false;
 (async()=>{try{if(window.claude&&window.claude.use)DL=await window.claude.use('downloads')}catch(e){}dlReady=true;pdfUI()})();
 function pdfUI(){const b=$('#pdfGo'),m=$('#pdfMsg');if(!dlReady){m.textContent='Getting the PDF tool ready…';return}
@@ -795,6 +795,12 @@ async function buildPdf(){
  table(['Measure','Weight','Rating','Use','Status'],(c.none?[]:[['Tongue weight',fmt(c.TW)+' lb',`${range(r)[0]}-${range(r)[1]}% target`,c.twPct.toFixed(1)+'%',(()=>{const[lo,hi]=range(r);const s=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';return[{ok:'OK',warn:'High',bad:c.twPct<lo?'Low':'Too high'}[s],scol[s]]})()]]).concat(rowsFor(c).map(([n,v,cap,,wa])=>{const s=status(v,cap,wa);return[n,fmt(v)+' lb',fmt(cap)+' lb',Math.round(v/cap*100)+'%',[{ok:'OK',warn:'Near limit',bad:'OVER'}[s],scol[s]]]})),[160,85,95,55,-(CW-395)]);
  if(!c.none)para(`Side-to-side balance: ${sideTxt(c)}.${c.g.conv?` Tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; WDH restores ${fmt(c.unloaded-c.frontLoss)} lb`:''}.`:''}`,9.5);
  head('Warnings');if(L.length)L.forEach(([s,m])=>para((s==='bad'?'[FAIL] ':s==='info'?'[NOTE] ':'[WARN] ')+m,10,false,scol[s]||[93,101,107]));else para(c.none?'No warnings. Every truck rating is within limits.':'No warnings. Every rating is within limits and tongue weight is in range.',10,false,scol.ok);
+ if(S.pdf.tickets){let TK=[];try{TK=TowDB.user.listTickets()}catch(e){}
+  if(TK.length){head('Scale tickets');const lbs=v=>v==null||v===''?'-':fmt(+v);
+   table(['Weighed','Where / ticket','Steer','Drive','Trailer','Gross'],TK.slice(0,12).map(k=>[(k.weighed_at||new Date(k.created_at).toLocaleDateString())+(k.kind==='truck'?' (truck alone)':''),[k.location,k.ticket_no?'#'+k.ticket_no:'',k.weigh_no>1?'reweigh':''].filter(Boolean).join(' ')||'-',lbs(k.steer_lb),lbs(k.drive_lb),k.kind==='truck'?'-':lbs(k.trailer_lb),lbs(k.gross_lb)]),[110,CW-110-4*62,-62,-62,-62,-62]);
+   const hk=TK.find(k=>k.kind==='combo'&&+k.trailer_lb>0),al=hk&&TK.find(k=>k.kind==='truck'&&Math.abs(new Date(k.created_at)-new Date(hk.created_at))<36e5*24);
+   if(hk&&al){const tw=(+hk.steer_lb+ +hk.drive_lb)-(+al.steer_lb+ +al.drive_lb),trw=+hk.gross_lb-+al.gross_lb;if(trw>0)para(`From the latest hooked-up and truck-alone tickets: tongue weight about ${fmt(Math.round(tw))} lb (${(tw/trw*100).toFixed(1)}% of a ${fmt(Math.round(trw))} lb trailer).`,9.5)}
+   if(TK.length>12)para(`Plus ${TK.length-12} older ticket${TK.length>13?'s':''} saved on this device.`,8.5,false,[93,101,107])}}
  if(S.pdf.rig){head('Rigging plan');const R=rigAll();
   if(!R.length)para('No items loaded.',10);else{
   para('Tie-down counts and ratings per 49 CFR 393.100-393.136 and WSTDA T-1. Credited WLL must be at least half the item weight; direct tie-downs count half their WLL, over-the-top straps to the opposite side count in full.',8.5,false,[93,101,107]);
@@ -875,7 +881,7 @@ function render(full=true){const c=compute();safe(renderPlan,c);if(p3on)safe(()=
 function init(){truckOpts('');trailerOpts();$('#qPeople').value=S.cab.n;
  $('#rFrom').value=S.route.from;$('#rVia').value=S.route.via;$('#rTo').value=S.route.to;$('#rMph').value=S.route.mph;$('#rMpg').value=S.route.mpg;
  $('#fTruckOn').checked=S.find.truck;$('#fTrailerOn').checked=S.find.trailer;$('#fTruckCat').value=S.find.cat;$('#fSameType').checked=S.find.same;$('#fStaged').checked=S.find.staged;
- META.forEach(([id,k])=>{$('#'+id).value=S.meta[k]||''});$('#rDays').value=S.rent.days;$('#rTrip').value=S.rent.trip;$('#rMiles').value=S.rent.miles;$('#rProt').checked=S.rent.prot;$('#bMat').value=S.bulk.m;$('#bWet').value=S.bulk.wet;$('#bYd').value=S.bulk.yd;$('#bDepth').value=S.bulk.depth;$('#showDims').checked=S.showDims;$('#pCheck').checked=S.pdf.check;$('#pLaws').checked=S.pdf.laws;$('#pPlan').checked=S.pdf.plan;$('#pRig').checked=S.pdf.rig;$('#gPref').value=S.rig.pref;$('#gAnc').value=S.rig.anc;$('#gUnm').checked=S.rig.unm;$('#gShow').checked=S.rig.show;
+ META.forEach(([id,k])=>{$('#'+id).value=S.meta[k]||''});$('#rDays').value=S.rent.days;$('#rTrip').value=S.rent.trip;$('#rMiles').value=S.rent.miles;$('#rProt').checked=S.rent.prot;$('#bMat').value=S.bulk.m;$('#bWet').value=S.bulk.wet;$('#bYd').value=S.bulk.yd;$('#bDepth').value=S.bulk.depth;$('#showDims').checked=S.showDims;$('#pCheck').checked=S.pdf.check;$('#pLaws').checked=S.pdf.laws;$('#pPlan').checked=S.pdf.plan;$('#pRig').checked=S.pdf.rig;$('#pTk').checked=S.pdf.tickets!==false;$('#gPref').value=S.rig.pref;$('#gAnc').value=S.rig.anc;$('#gUnm').checked=S.rig.unm;$('#gShow').checked=S.rig.show;
  buildForms();normalize();truckInfo();trailerUI();renderChecklist();renderRigCheck();render();renderRoute();renderRent();pdfUI()}
 // ---------- my saved trailers ----------
 const cleanName=n=>(n||'My trailer').replace(/ \(edited\)$/,'');
@@ -903,6 +909,11 @@ $('#myTr').addEventListener('change',async e=>{if(e.target.id!=='myImp')return;c
 
 // ---------- tool-wide refresh / reset ----------
 let fmT=0;const flash=t=>{const m=$('#fMsg');m.textContent=t;clearTimeout(fmT);fmT=setTimeout(()=>m.textContent='',2200)};
+// scale tickets (js/tickets.js): the plan's predicted axle loads and ratings are saved with each ticket for comparison
+let tickets=null;try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
+ const c=alone?compute({trailer:NONE,items:S.items.filter(i=>i.zone!=='trailer')}):compute();
+ return{truck:t.name||'Custom truck',trailer:alone?null:(r.name||'Custom trailer'),F:Math.round(c.F),R:Math.round(c.R),Ta:Math.round(c.Ta),GCW:Math.round(c.GCW),TW:Math.round(c.TW),range:range(r).slice(0,2),wdh:!alone&&r.type==='bp'&&!!S.wdh.on,
+  ratings:{fawr:t.fawr,rawr:t.rawr,gvwr:t.gvwr,gcwr:t.gcwr,tw:t.tw,trAx:alone?0:r.axles*r.axcap,trGvwr:alone?0:r.gvwr}}}})}catch(e){console.error('tickets',e)}
 const resetRig=()=>{S.rig={...sample().rig,k:{}}};
 $('#fRef').onclick=()=>{try{normalize();save();init();flash('All sections recalculated')}catch(e){console.error(e);flash('Refresh hit an error; try Reset')}};
 $('#gReset').onclick=()=>{resetRig();save();init();flash('Rigging options reset')};

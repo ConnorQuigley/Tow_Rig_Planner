@@ -37,6 +37,7 @@ css/styles.css                 Styles
 js/db.js                       Database layer: loads SQLite, reads the library, saves your plans
 js/app.js                      Planner logic (calculations, load plan, rigging, route, rentals, PDF)
 js/plan3d.js                   3D load plan (three.js scene, orbit camera, drag-to-place cargo)
+js/tickets.js                  Scale tickets: photo capture, on-device text reading (Tesseract.js), ticket catalog and comparisons
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
 db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
@@ -48,7 +49,7 @@ tools/build-db.mjs             Builds data/towplanner.sqlite and checks foreign 
 tools/build-offline.mjs        Builds the offline file with everything inlined
 tools/stamp.mjs                Adds content-hash version tags to the asset links in index.html
 tools/serve.mjs                Local static server
-vendor/                        sql.js 1.10.3, jsPDF 2.5.1 and three.js r159 (with their licenses); three.js loads only when the 3D view opens
+vendor/                        sql.js 1.10.3, jsPDF 2.5.1 and three.js r159 and Tesseract.js 5.1.1 with its English model (with their licenses); three.js and Tesseract load only when first used
 ```
 
 ## Database
@@ -68,7 +69,7 @@ vendor/                        sql.js 1.10.3, jsPDF 2.5.1 and three.js r159 (wit
 
 Views `v_trucks` and `v_trailers` join in category labels and derived values. Try it from the browser console: `TowDB.query('SELECT full_name, tow_lb FROM v_trucks ORDER BY tow_lb DESC LIMIT 5')`.
 
-**User database** (created on each device, saved in IndexedDB): `plans`, `plan_items`, `checklist_ticks` and `saved_trailers`. Its schema and migrations are in `js/db.js`. The footer has **Back up my data** (downloads a `.sqlite` file) and **Restore from backup**. Data saved by the earlier version of the app (browser local storage) is imported automatically the first time.
+**User database** (created on each device, saved in IndexedDB): `plans`, `plan_items`, `checklist_ticks`, `saved_trailers` and `scale_tickets` (ticket figures, the text read from the photo and the photo itself). Its schema and migrations are in `js/db.js`. The footer has **Back up my data** (downloads a `.sqlite` file) and **Restore from backup**. Data saved by the earlier version of the app (browser local storage) is imported automatically the first time.
 
 ### Changing the data
 
