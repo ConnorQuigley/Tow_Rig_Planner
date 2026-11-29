@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=5e33bdf5ca">
+<link rel="stylesheet" href="css/styles.css?v=c079d3cd47">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -182,6 +182,12 @@
 <section class="band" id="scale"><div class="wrap">
 <h2>Scale tickets</h2>
 <p class="sub">Weigh the loaded rig at a CAT Scale (or any certified scale), photograph the ticket, and the planner reads the weights off it. Tickets are kept on this device with their photos, and you can check them against the plan or against each other.</p>
+<div class="card tk-find" id="tkFind"><h3>Find a CAT Scale</h3>
+<p class="hint" style="margin:0 0 8px">Enter a town and state to look up the 5 nearest CAT Scales, or open the locator and search there.</p>
+<div class="grid tk-find-g"><label>Town or city<input id="clTown" autocomplete="address-level2" placeholder="e.g. Effingham"></label><label>State or province<select id="clState" autocomplete="address-level1"><option value="">Choose</option></select></label></div>
+<div class="btns"><a class="btn pri" id="clGo" href="https://catscale.com/cat-scale-locator/" target="_blank" rel="noopener">Open the CAT Scale locator</a><a class="btn" id="clMap" href="#" target="_blank" rel="noopener" hidden>Nearest on a map</a></div>
+<p class="hint" id="clMsg" aria-live="polite"></p>
+</div>
 <div class="two tk-two">
 <div class="card" id="tkCap"><h3>Add a ticket</h3>
 <div class="btns tk-btns"><button type="button" class="pri" id="tkCamBtn">Take a photo</button><input type="file" accept="image/*" capture="environment" id="tkCam" class="sr" tabindex="-1" aria-hidden="true"><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
@@ -257,7 +263,7 @@
 <script src="vendor/sql.js/sql-wasm.js"></script>
 <script src="js/db.js?v=40d3afca8d" data-db-version="2d33caf5dc"></script>
 <script src="js/plan3d.js?v=e35fb1b567"></script>
-<script src="js/tickets.js?v=704c55c72e"></script>
-<script src="js/app.js?v=6bd2c7576b"></script>
+<script src="js/tickets.js?v=1c12fca4dc"></script>
+<script src="js/app.js?v=102592e162"></script>
 </body>
 </html>

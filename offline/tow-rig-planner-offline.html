@@ -247,6 +247,11 @@ button.danger{color:var(--red)}
 .tk-stale{margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--amb);background:color-mix(in srgb,var(--amb) 10%,var(--bg));font-size:14px}
 .tk-stale b{display:block;margin-bottom:2px}
 @media print{.tk-camwrap{display:none}}
+/* CAT Scale locator */
+.tk-find{margin-bottom:16px}.tk-find-g{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;line-height:1.25;text-align:center}
+a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
+.tk-find a.btn:not(.pri){background:var(--bg)}
 </style>
 </head>
 <body>
@@ -420,6 +425,12 @@ button.danger{color:var(--red)}
 <section class="band" id="scale"><div class="wrap">
 <h2>Scale tickets</h2>
 <p class="sub">Weigh the loaded rig at a CAT Scale (or any certified scale), photograph the ticket, and the planner reads the weights off it. Tickets are kept on this device with their photos, and you can check them against the plan or against each other.</p>
+<div class="card tk-find" id="tkFind"><h3>Find a CAT Scale</h3>
+<p class="hint" style="margin:0 0 8px">Enter a town and state to look up the 5 nearest CAT Scales, or open the locator and search there.</p>
+<div class="grid tk-find-g"><label>Town or city<input id="clTown" autocomplete="address-level2" placeholder="e.g. Effingham"></label><label>State or province<select id="clState" autocomplete="address-level1"><option value="">Choose</option></select></label></div>
+<div class="btns"><a class="btn pri" id="clGo" href="https://catscale.com/cat-scale-locator/" target="_blank" rel="noopener">Open the CAT Scale locator</a><a class="btn" id="clMap" href="#" target="_blank" rel="noopener" hidden>Nearest on a map</a></div>
+<p class="hint" id="clMsg" aria-live="polite"></p>
+</div>
 <div class="two tk-two">
 <div class="card" id="tkCap"><h3>Add a ticket</h3>
 <div class="btns tk-btns"><button type="button" class="pri" id="tkCamBtn">Take a photo</button><input type="file" accept="image/*" capture="environment" id="tkCam" class="sr" tabindex="-1" aria-hidden="true"><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
@@ -2328,6 +2339,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const isCat = (v) => v != null && v % 20 === 0;
   async function readCat(w, src, words, done, textWeights) {
     const L = findLabels(words), out = {}, found = {};
+    const vote = (arr) => { const m = new Map(); arr.forEach((v) => m.set(v, (m.get(v) || 0) + 1)); return [...m.entries()].sort((a, c) => c[1] - a[1]).map((e) => e[0]); };
     const ax = ['steer', 'drive', 'trailer', 'gross'], key = { steer: 'steer_lb', drive: 'drive_lb', trailer: 'trailer_lb', gross: 'gross_lb' };
     const lab = {}; for (const k of ax) if (L[k][0]) lab[k] = L[k][0];
     const have = ax.filter((k) => lab[k]);
@@ -2343,8 +2355,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         // one line per row: closest pairs first, no line used twice
         const pairs = []; for (const k of ax) for (const l of lines) { const dd = Math.abs(l.y - (yc(k) - h * .35)); if (dd < gap * .5) pairs.push([dd, k, l]); }
         const r = {}, used = new Set(); for (const [, k, l] of pairs.sort((a, c) => a[0] - c[0])) if (!(k in r) && !used.has(l)) { r[k] = l.v; used.add(l); }
+        // also: any four lines top to bottom that add up (a missed label can throw the row positions off)
+        const ls = lines.slice().sort((a, c) => a.y - c.y);
+        for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) for (let k = j + 1; k < ls.length; k++) for (let m = k + 1; m < ls.length; m++)
+          if (Math.abs(ls[i].v + ls[j].v + ls[k].v - ls[m].v) <= 20 && ls[m].v > 0) seqs.push([ls[i].v, ls[j].v, ls[k].v, ls[m].v]);
         return r;
       };
+      const seqs = [];
       const sets = [];
       for (const enh of [1, 2, 0]) {
         const cv = crop(src, xL, yTop, xR, yBot, h, enh), d = await ocrCrop(w, cv, 6, '0123456789lb ');
@@ -2355,15 +2372,29 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       // choose per row among the readings so the axles add up to the gross, preferring 20 lb steps
       const cand = (k) => [...new Set(sets.map((r) => r[k]).filter((v) => v != null))];
       let best = null;
-      const C = ax.map((k) => { const c = cand(k); return c.length ? c : [null]; });
-      for (const a of C[0]) for (const b of C[1]) for (const c of C[2]) for (const g of C[3]) {
+      var C = ax.map((k) => { const c = cand(k); return c.length ? c : [null]; });
+      // a top-to-bottom run that adds up wins over row positions; the most often seen, preferring 20 lb steps
+      if (seqs.length) { const vs = vote(seqs.map((q) => q.join(','))).sort((a, c) => a.split(',').filter((v) => isCat(+v)).length < c.split(',').filter((v) => isCat(+v)).length ? 1 : 0); best = { vals: vs[0].split(',').map(Number), ok: true, score: 1e9 }; }
+      if (!best) for (const a of C[0]) for (const b of C[1]) for (const c of C[2]) for (const g of C[3]) {
         const vals = [a, b, c, g], n = vals.filter((v) => v != null).length, cat = vals.filter(isCat).length;
         const ok = a != null && b != null && c != null && g != null && Math.abs(a + b + c - g) <= 20;
         const score = (ok ? 100 : 0) + cat * 3 + n;
         if (!best || score > best.score) best = { score, vals, ok };
       }
-      if (best) ax.forEach((k, i) => { if (best.vals[i] != null) { out[key[k]] = best.vals[i]; found[key[k]] = best.ok ? 'read' : 'check'; } });
-      out._sumOk = best && best.ok;
+      let fixed = -1;
+      if (best && !best.ok) { // one misread digit (or a stray one) that the other three settle: 8/3/6/5/0/9 and 1/7 mix-ups
+        const CONF = { 0: '869', 1: '74', 2: '7', 3: '89', 4: '1', 5: '638', 6: '580', 7: '12', 8: '36095', 9: '830' };
+        const variants = (v) => { const s = String(v), o = new Set(); if (s.length > 1) for (let i = 0; i < s.length; i++) o.add(+(s.slice(0, i) + s.slice(i + 1))); for (let i = 0; i < s.length; i++) for (const c of CONF[s[i]] || '') o.add(+(s.slice(0, i) + c + s.slice(i + 1))); return o; };
+        const sols = [];
+        for (const a of C[0]) for (const b of C[1]) for (const c of C[2]) for (const g of C[3]) {
+          const vals = [a, b, c, g]; if (vals.some((v) => v == null)) continue;
+          for (let i = 0; i < 4; i++) { const need = i === 3 ? a + b + c : g - vals.slice(0, 3).reduce((s, v, j) => s + (j === i ? 0 : v), 0); if (need >= 0 && isCat(need) && variants(vals[i]).has(need)) sols.push([vals.map((v, j) => (j === i ? need : v)), i]); }
+        }
+        const uniq = [...new Map(sols.map((x) => [x[0].join(','), x])).values()];
+        if (uniq.length === 1) { best = { vals: uniq[0][0], ok: true }; fixed = uniq[0][1]; }
+      }
+      if (best) ax.forEach((k, i) => { if (best.vals[i] != null) { out[key[k]] = best.vals[i]; found[key[k]] = best.ok && i !== fixed ? 'read' : 'check'; } });
+      out._sumOk = best && best.ok && fixed < 0;
     }
     const h0 = (b) => b.y1 - b.y0;
     // every reading of one patch that passes a check, trying the plain, thresholded and dot-joined versions
@@ -2372,7 +2403,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for (const enh of [1, 2, 0]) { const d = await ocrCrop(w, crop(src, x0, y0, x1, y1, th || h0(b), enh), psm, white); done(); const t = d ? d.text.trim() : ''; const v = ok(t); if (v != null) r.push(v); }
       return r;
     };
-    const vote = (arr) => { const m = new Map(); arr.forEach((v) => m.set(v, (m.get(v) || 0) + 1)); return [...m.entries()].sort((a, c) => c[1] - a[1]).map((e) => e[0]); };
     const digits = (min, max) => (t) => { const m = t.replace(/[^\d\n ]/g, '').split(/\n/).map((x) => x.replace(/\s/g, '')).find((x) => x.length >= min && x.length <= max); return m || null; };
     if (L.date[0]) { // DATE:  12-09-18 (month-day-year)
       const b = L.date[0], hh = h0(b);
@@ -2382,6 +2412,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const sc = L.scale[0], lc = L.loc[0];
     if (sc) {
       const hh = h0(sc), v = await reads(sc, sc.x1 + hh * .3, sc.y0 - hh * .7, sc.x1 + src.width * .1, sc.y1 + hh * .5, '0123456789', 6, digits(2, 6));
+      if (v.length) { out.scale_no = vote(v)[0]; found.scale_no = 'read'; }
+    }
+    if (!out.scale_no && lc) { // SCALE: label missed: its number is on the row just above LOCATION:
+      const hh = h0(lc), v = await reads(lc, lc.x1 + hh * .3, lc.y0 - hh * 2.3, lc.x1 + src.width * .1, lc.y0 + hh * .1, '0123456789', 6, digits(3, 5));
       if (v.length) { out.scale_no = vote(v)[0]; found.scale_no = 'read'; }
     }
     // the time sits at the left, on or just above the SCALE: row (one row above LOCATION:)
@@ -2442,11 +2476,36 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (L.weigh[0]) anchored.push('weigh_no');
     return { out, found, labels: have.length, anchored };
   }
+  function skewOf(data) {
+    const a = (data.lines || []).filter((l) => l.baseline && l.bbox.x1 - l.bbox.x0 > 200 && (l.text || '').trim().length > 8).map((l) => Math.atan2(l.baseline.y1 - l.baseline.y0, l.baseline.x1 - l.baseline.x0)).filter((v) => Math.abs(v) < .35).sort((x, y) => x - y);
+    return a.length >= 3 ? a[a.length >> 1] : 0;
+  }
+  function rotate(src, rad) {
+    const c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad)), W = Math.round(src.width * c + src.height * s), H = Math.round(src.width * s + src.height * c);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const x = cv.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(rad); x.drawImage(src, -src.width / 2, -src.height / 2);
+    return cv;
+  }
+  function sharpen(src) { // unsharp mask (amount 1.2, radius ~2 px)
+    const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+    const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);
+    const d = x.getImageData(0, 0, cv.width, cv.height), p = d.data, W = cv.width, H = cv.height, g = new Float32Array(W * H), t = new Float32Array(W * H), r = 2;
+    for (let i = 0; i < W * H; i++) g[i] = p[i * 4];
+    for (let y = 0; y < H; y++) { let a = 0; for (let q = -r; q <= r; q++) a += g[y * W + Math.min(W - 1, Math.max(0, q))]; for (let xx = 0; xx < W; xx++) { t[y * W + xx] = a / (2 * r + 1); a += g[y * W + Math.min(W - 1, xx + r + 1)] - g[y * W + Math.max(0, xx - r)]; } }
+    for (let xx = 0; xx < W; xx++) { let a = 0; for (let q = -r; q <= r; q++) a += t[Math.min(H - 1, Math.max(0, q)) * W + xx]; for (let y = 0; y < H; y++) { const b = a / (2 * r + 1), v = Math.max(0, Math.min(255, g[y * W + xx] + 1.2 * (g[y * W + xx] - b))), o = (y * W + xx) * 4; p[o] = p[o + 1] = p[o + 2] = v; a += t[Math.min(H - 1, y + r + 1) * W + xx] - t[Math.max(0, y - r) * W + xx]; } }
+    x.putImageData(d, 0, 0); return cv;
+  }
   // the whole read: one pass over the page, then the CAT-layout pass; falls back to the text when no labels are found
   async function readTicket(w, src, onStep) {
-    await w.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '', preserve_interword_spaces: '1' });
-    const { data } = await w.recognize(src);
     let steps = 0; const done = () => onStep(++steps);
+    const page = async (cv) => { await w.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '', preserve_interword_spaces: '1' }); const { data } = await w.recognize(cv); done(); return data; };
+    const labelCount = (d) => { const L = findLabels(d.words || []); return ['steer', 'drive', 'trailer', 'gross'].filter((k) => L[k].length).length + (L.date.length ? 1 : 0) + (L.ticket.length ? 1 : 0); };
+    let data = await page(src);
+    // straighten a tilted photo: the median slope of the text lines found
+    const ang = skewOf(data);
+    if (Math.abs(ang) > .006) { const r = rotate(src, -ang); const d2 = await page(r); if (labelCount(d2) >= labelCount(data)) { src = r; data = d2; } }
+    // blurry or dim photo: try again sharpened when the printed labels weren't found
+    if (labelCount(data) < 3) { const sh = sharpen(src); const d3 = await page(sh); if (labelCount(d3) > labelCount(data)) { data = d3; src = sh; } }
     if (window.__tkDebug) window.__tkDebug.push({ labels: findLabels(data.words || []), W: src.width, H: src.height });
     const base = parseTicket(data.text), tw = {}; for (const k of ['steer', 'drive', 'trailer', 'gross']) if (base.out[k + '_lb'] != null) tw[k] = base.out[k + '_lb'];
     const cat = await readCat(w, src, data.words || [], done, tw);
@@ -2618,6 +2677,32 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
       box.innerHTML = html;
     }
 
+    // ---------- CAT Scale locator ----------
+    // Opens catscale.com's locator; with a town and state the search is passed along (and copied, to paste into the
+    // locator's search box if it doesn't pick it up), asking for the 5 nearest scales.
+    const LOC_KEY = 'towplanner-catloc', CAT_LOCATOR = 'https://catscale.com/cat-scale-locator/';
+    const catUrl = (town, st) => (town && st ? CAT_LOCATOR + '?' + new URLSearchParams({ address: `${town}, ${st}`, location: `${town}, ${st}`, results: '5', limit: '5' }) : CAT_LOCATOR);
+    const fT = $('#clTown'), fS = $('#clState'), go = $('#clGo'), map = $('#clMap'), msg = $('#clMsg');
+    fS.insertAdjacentHTML('beforeend', STATES.map((c) => `<option value="${c}">${c}</option>`).join(''));
+    try { const v = JSON.parse(localStorage.getItem(LOC_KEY) || 'null'); if (v) { fT.value = v.town || ''; fS.value = v.st || ''; } } catch (e) {}
+    if (!fT.value && api.homeTown) { const m = String(api.homeTown() || '').match(/^\s*([^,]+),\s*([A-Za-z]{2})\b/); if (m && STATES.includes(m[2].toUpperCase())) { fT.value = m[1].trim(); fS.value = m[2].toUpperCase(); } }
+    const where = () => { const t = fT.value.trim().replace(/\s+/g, ' '), st = fS.value; return t && st ? { t, st, q: `${t}, ${st}` } : null; };
+    function syncLoc() {
+      const w = where();
+      go.href = catUrl(w && w.t, w && w.st);
+      go.textContent = w ? `Find the 5 nearest CAT Scales to ${w.q}` : 'Open the CAT Scale locator';
+      map.hidden = !w; if (w) map.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('CAT Scale near ' + w.q);
+      try { localStorage.setItem(LOC_KEY, JSON.stringify({ town: fT.value.trim(), st: fS.value })); } catch (e) {}
+    }
+    fT.addEventListener('input', syncLoc); fS.addEventListener('change', syncLoc);
+    fT.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
+    go.addEventListener('click', () => {
+      const w = where(); if (!w) { msg.textContent = ''; return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(w.q).catch(() => {});
+      msg.textContent = `Opened the CAT Scale locator for ${w.q} (copied, so you can paste it into its search box if it isn't filled in, then choose the 5 nearest).`;
+    });
+    syncLoc();
+
     // ---------- wiring ----------
     // ---------- camera: a live view in the page (asks the browser for camera permission); the phone's own camera
     // picker (file input with capture) is the fallback where the live camera isn't available or is blocked
@@ -2659,10 +2744,13 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
         if (b.dataset.cam === 'cancel') closeCam();
         else if (b.dataset.cam === 'flip') { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; shot.disabled = true; start(); }
         else if (b.dataset.cam === 'shot' && video.videoWidth) {
-          const cv = document.createElement('canvas'); cv.width = video.videoWidth; cv.height = video.videoHeight;
-          cv.getContext('2d').drawImage(video, 0, 0);
-          closeCam();
-          cv.toBlob((blob) => blob && fromFile(new File([blob], 'ticket.jpg', { type: 'image/jpeg' })), 'image/jpeg', .92);
+          // a full-resolution still where the browser offers one (sharper digits than a preview frame), else the frame
+          const frame = () => new Promise((res) => { const cv = document.createElement('canvas'); cv.width = video.videoWidth; cv.height = video.videoHeight; cv.getContext('2d').drawImage(video, 0, 0); cv.toBlob(res, 'image/jpeg', .92); });
+          const track = cam.stream && cam.stream.getVideoTracks()[0];
+          shot.disabled = true; tip.textContent = 'Taking the photo…';
+          (window.ImageCapture && track ? new ImageCapture(track).takePhoto().catch(frame) : frame()).then((blob) => {
+            closeCam(); if (blob) fromFile(new File([blob], 'ticket.jpg', { type: blob.type || 'image/jpeg' }));
+          });
         }
       });
       start();
@@ -3596,7 +3684,7 @@ $('#myTr').addEventListener('change',async e=>{if(e.target.id!=='myImp')return;c
 // ---------- tool-wide refresh / reset ----------
 let fmT=0;const flash=t=>{const m=$('#fMsg');m.textContent=t;clearTimeout(fmT);fmT=setTimeout(()=>m.textContent='',2200)};
 // scale tickets (js/tickets.js): the plan's predicted axle loads and ratings are saved with each ticket for comparison
-try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
+try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,homeTown:()=>S.route&&S.route.from,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
  const c=alone?compute({trailer:NONE,items:S.items.filter(i=>i.zone!=='trailer')}):compute();
  return{truck:t.name||'Custom truck',trailer:alone?null:(r.name||'Custom trailer'),F:Math.round(c.F),R:Math.round(c.R),Ta:Math.round(c.Ta),GCW:Math.round(c.GCW),TW:Math.round(c.TW),range:range(r).slice(0,2),wdh:!alone&&r.type==='bp'&&!!S.wdh.on,
   ratings:{fawr:t.fawr,rawr:t.rawr,gvwr:t.gvwr,gcwr:t.gcwr,tw:t.tw,trAx:alone?0:r.axles*r.axcap,trGvwr:alone?0:r.gvwr}}}})}catch(e){console.error('tickets',e)}

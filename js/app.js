@@ -910,7 +910,7 @@ $('#myTr').addEventListener('change',async e=>{if(e.target.id!=='myImp')return;c
 // ---------- tool-wide refresh / reset ----------
 let fmT=0;const flash=t=>{const m=$('#fMsg');m.textContent=t;clearTimeout(fmT);fmT=setTimeout(()=>m.textContent='',2200)};
 // scale tickets (js/tickets.js): the plan's predicted axle loads and ratings are saved with each ticket for comparison
-try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
+try{if(window.TowTickets)tickets=TowTickets($('#scale'),{fmt,esc,flash,homeTown:()=>S.route&&S.route.from,snapshot:kind=>{const t=S.truck,r=S.trailer,alone=kind==='truck'||noTr(r);
  const c=alone?compute({trailer:NONE,items:S.items.filter(i=>i.zone!=='trailer')}):compute();
  return{truck:t.name||'Custom truck',trailer:alone?null:(r.name||'Custom trailer'),F:Math.round(c.F),R:Math.round(c.R),Ta:Math.round(c.Ta),GCW:Math.round(c.GCW),TW:Math.round(c.TW),range:range(r).slice(0,2),wdh:!alone&&r.type==='bp'&&!!S.wdh.on,
   ratings:{fawr:t.fawr,rawr:t.rawr,gvwr:t.gvwr,gcwr:t.gcwr,tw:t.tw,trAx:alone?0:r.axles*r.axcap,trGvwr:alone?0:r.gvwr}}}})}catch(e){console.error('tickets',e)}

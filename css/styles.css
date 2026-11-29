@@ -235,3 +235,8 @@ button.danger{color:var(--red)}
 .tk-stale{margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--amb);background:color-mix(in srgb,var(--amb) 10%,var(--bg));font-size:14px}
 .tk-stale b{display:block;margin-bottom:2px}
 @media print{.tk-camwrap{display:none}}
+/* CAT Scale locator */
+.tk-find{margin-bottom:16px}.tk-find-g{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;line-height:1.25;text-align:center}
+a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
+.tk-find a.btn:not(.pri){background:var(--bg)}
