@@ -54,7 +54,7 @@ function geo(t=S.truck,r=S.trailer){
  const WB=t.wb/12,conv=r.type==='bp';
  const hitchX=conv?WB+t.oh/12:WB-0.2,tail=WB+t.oh/12-1.1,bedLen=+t.bed||0,bedFront=tail-bedLen;
  const boxFront=hitchX+r.tng,boxEnd=boxFront+r.len,axleX=boxFront+r.axp,truckFront=-3.4;
- return{WB,conv,hitchX,tail,bedLen,bedFront,bedW:5.2,boxFront,boxEnd,axleX,truckFront,tw:r.wid,x0:truckFront-1,x1:Math.max(boxEnd,tail)+1.5,y0:-6.4,y1:13.8};
+ return{WB,conv,hitchX,tail,bedLen,bedFront,bedW:5.2,boxFront,boxEnd,axleX,truckFront,tw:r.wid,x0:truckFront-1,x1:Math.max(boxEnd,tail)+1.5,y0:Math.min(-6.4,-r.wid/2-2.6),y1:13.8};
 }
 const base=(z,g)=>z==='trailer'?g.boxFront:z==='bed'?g.bedFront:g.truckFront;
 const absX=(it,g)=>base(it.zone,g)+it.u;
@@ -174,7 +174,11 @@ function overlay(c,vert){
 function planInner(c,vert){
  const g=c.g,t=c.t,r=c.r,[lo,hi]=range(r);
  const th=3.35,wheel=(x,y,l=2.5,h=.85)=>`<rect x="${x-l/2}" y="${y-h/2}" width="${l}" height="${h}" rx=".25" fill="#0d0f10" stroke="#555" stroke-width=".05"/>`;
- let s=`<rect x="${g.x0+.2}" y="7.4" width="${g.x1-g.x0-.4}" height="${g.y1-7.6}" rx=".4" fill="none" stroke="#59626a" stroke-width=".07" stroke-dasharray=".35 .25"/>`;
+ // decorative road markings: solid edge line on the passenger side, dashed lane line on the driver side
+ let s=`<g pointer-events="none" aria-hidden="true"><rect x="${g.x0}" y="${g.y0+.3}" width="${g.x1-g.x0}" height=".16" fill="#e9ecee" fill-opacity=".55" data-road="1"/>`;
+ const lbX=vert?[g.hitchX+c.axU*(1-(hi+lo)/200),g.axleX+.2]:[];// vertical view: keep dashes clear of the Target CG / Axle labels
+ for(let x=g.x0+.6;x<g.x1;x+=6)if(!lbX.some(v=>v>x-.7&&v<x+3.7))s+=`<rect x="${x}" y="6.45" width="${Math.min(3,g.x1-x)}" height=".2" fill="#e9ecee" fill-opacity=".55" data-road="1"/>`;
+ s+=`</g><rect x="${g.x0+.2}" y="7.4" width="${g.x1-g.x0-.4}" height="${g.y1-7.6}" rx=".4" fill="none" stroke="#59626a" stroke-width=".07" stroke-dasharray=".35 .25"/>`;
  s+=vert?T(g.x0+.9,10.6,'Staging (not counted)','lb',.65,vert):`<text x="${g.x0+.6}" y="8.05" class="lb" font-size=".7">Staging area: not counted. Drag items onto the trailer or into the bed.</text>`;
  s+=wheel(0,-th)+wheel(0,th)+wheel(g.WB,-th)+wheel(g.WB,th);
  if(t.drw)s+=wheel(g.WB,-th-.9)+wheel(g.WB,th+.9);
@@ -638,7 +642,7 @@ function verdict(L){L=L.filter(x=>x[0]!=='info');return L.some(x=>x[0]==='bad')?
 const PRINT_PLAN=[['.lb{fill:#c4ccd1','.lb{fill:#3c4448'],['fill="#e6eaed" stroke="#9aa4ab"','fill="#e6eaed" stroke="#5d656b"'],
  ['stroke="#ffffff" stroke-width=".1"','stroke="#5d656b" stroke-width=".08"'],['stroke="#c9d0d5" stroke-width=".3"','stroke="#7b858c" stroke-width=".3"'],
  ['stroke="#14181b" stroke-width=".14" paint-order','stroke="#ffffff" stroke-width=".14" paint-order'],['#5fd3ff','#1d6fb8'],
- ['#3fcf8e','#0e7a4f'],['#ffa94d','#a65600'],['#ff6b5e','#c3322a'],['#e3e8eb','#7b858c'],['#59626a','#8a939a']];
+ ['#3fcf8e','#0e7a4f'],['#ffa94d','#a65600'],['#ff6b5e','#c3322a'],['#e3e8eb','#7b858c'],['#59626a','#8a939a'],['fill="#e9ecee" fill-opacity=".55" data-road','fill="#c3c9cd" fill-opacity="1" data-road']];
 async function planPng(c){const g=c.g,vb=vbox(g,false),W=1600,H=Math.round(W*vb[3]/vb[2]);
  let inner=planInner(c,false).replace(/ id="(world|ov|dm|rg)"/g,'');for(const[a,b]of PRINT_PLAN)inner=inner.split(a).join(b);
  const sv=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.join(' ')}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#ffffff"/>${inner}</svg>`;
