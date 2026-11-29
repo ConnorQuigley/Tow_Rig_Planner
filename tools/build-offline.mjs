@@ -1,0 +1,31 @@
+// Builds offline/tow-rig-planner-offline.html: one self-contained file with the stylesheet, scripts,
+// jsPDF, sql.js (WebAssembly) and the reference database all inlined, so it opens with no server or internet.
+// Usage: node tools/build-offline.mjs   (run build-db first if db/ changed)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p, enc = 'utf8') => fs.readFileSync(path.join(root, p), enc);
+const inlineScript = (code) => `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`;
+
+let html = read('index.html');
+const swap = (tag, replacement) => {
+  if (!html.includes(tag)) throw new Error(`index.html is missing: ${tag}`);
+  html = html.replace(tag, () => replacement);
+};
+
+swap('<link rel="stylesheet" href="css/styles.css">', `<style>\n${read('css/styles.css')}</style>`);
+swap('<link rel="icon" href="img/icon.svg" type="image/svg+xml">',
+  `<link rel="icon" href="data:image/svg+xml;base64,${read('img/icon.svg', null).toString('base64')}">`);
+swap('<script src="vendor/jspdf/jspdf.umd.min.js"></script>', inlineScript(read('vendor/jspdf/jspdf.umd.min.js')));
+swap('<script src="vendor/sql.js/sql-wasm.js"></script>',
+  inlineScript(`window.TOWDB_EMBED={wasm:"${read('vendor/sql.js/sql-wasm.wasm', null).toString('base64')}",db:"${read('data/towplanner.sqlite', null).toString('base64')}"};`) +
+  '\n' + inlineScript(read('vendor/sql.js/sql-wasm.js')));
+swap('<script src="js/db.js"></script>', inlineScript(read('js/db.js')));
+swap('<script src="js/app.js"></script>', inlineScript(read('js/app.js')));
+
+const out = path.join(root, 'offline', 'tow-rig-planner-offline.html');
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, html);
+console.log(`Wrote ${path.relative(root, out)} (${fs.statSync(out).size.toLocaleString()} bytes)`);
