@@ -98,6 +98,8 @@
      );`,
     // v4: on a reweigh, the ticket number of the full-price weigh it follows
     `ALTER TABLE scale_tickets ADD COLUMN full_ticket_no TEXT;`,
+    // v5: coupler (or pin box) height with the trailer level, in; NULL = typical for the type
+    `ALTER TABLE saved_trailers ADD COLUMN coupler_h_in REAL;`,
   ];
 
   let SQL = null;
@@ -304,7 +306,7 @@
       return rows(user, 'SELECT * FROM saved_trailers ORDER BY sort_order').map((r) => ({
         type: r.hitch, len: r.length_ft, wid: r.width_ft, tng: r.tongue_ft, axp: r.axle_pos_ft, axles: r.axles,
         axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, ep: r.empty_tongue_pct, brakes: r.brakes,
-        cat: r.category || 'mine', id: r.id, name: r.name, src: 'mine', dh: r.deck_h_in || 0, ih: r.interior_h_in ?? null,
+        cat: r.category || 'mine', id: r.id, name: r.name, src: 'mine', dh: r.deck_h_in || 0, ih: r.interior_h_in ?? null, cplh: r.coupler_h_in || 0,
       }));
     },
 
@@ -315,12 +317,12 @@
         user.run('DELETE FROM saved_trailers');
         const st = user.prepare(
           `INSERT INTO saved_trailers (id, name, category, hitch, length_ft, width_ft, tongue_ft, axle_pos_ft, axles,
-             axle_capacity_lb, dry_lb, gvwr_lb, empty_tongue_pct, brakes, sort_order, deck_h_in, interior_h_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+             axle_capacity_lb, dry_lb, gvwr_lb, empty_tongue_pct, brakes, sort_order, deck_h_in, interior_h_in, coupler_h_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
         );
         list.forEach((t, i) =>
           st.run([String(t.id), String(t.name || 'My trailer'), t.cat || 'mine', ['bp', 'fw', 'gn'].includes(t.type) ? t.type : 'bp',
             +t.len || 0, +t.wid || 0, +t.tng || 0, +t.axp || 0, Math.round(+t.axles || 0), +t.axcap || 0, +t.dry || 0,
-            +t.gvwr || 0, +t.ep || 0, t.brakes || 'none', i, +t.dh > 0 ? +t.dh : null, t.ih == null || t.ih === '' ? null : Math.max(0, +t.ih || 0)])
+            +t.gvwr || 0, +t.ep || 0, t.brakes || 'none', i, +t.dh > 0 ? +t.dh : null, t.ih == null || t.ih === '' ? null : Math.max(0, +t.ih || 0), +t.cplh > 0 ? +t.cplh : null])
         );
         st.free();
         user.exec('COMMIT');
@@ -431,7 +433,7 @@
         rawr: t.rear_axle_rating_lb, wb: t.wheelbase_in, bed: t.bed_ft, drw: !!t.dually, src: t.source, tw: t.tongue_lb,
         fp: t.front_pct, oh: t.rear_overhang_in,
         bedw: t.bed_width_in || 0, wellw: t.wheelwell_in || 0, bodyw: t.body_width_in || 0, cabb: t.cab_back_in || 0, coe: !!t.cab_over,
-        ht: t.height_in || 0, floorh: t.floor_in || 0, cargoh: t.cargo_h_in || 0,
+        ht: t.height_in || 0, floorh: t.floor_in || 0, cargoh: t.cargo_h_in || 0, hitchh: t.ball_h_in || 0, sag: t.hitch_sag_in || 0,
       };
       if (t.box_body) o.box = 1;
       o.cls = t.gvwr_class;
@@ -444,7 +446,7 @@
     // Both tables are optional so an older cached database still loads.
     const has = new Set(rows(ref, "SELECT name FROM sqlite_master WHERE type='table'").map((t) => t.name));
     const TKEY = { length_ft: 'len', width_ft: 'wid', axles: 'axles', axle_capacity_lb: 'axcap', dry_lb: 'dry', gvwr_lb: 'gvwr',
-      brakes: 'brakes', tongue_ft: 'tng', axle_pos_ft: 'axp', empty_tongue_pct: 'ep', deck_h_in: 'dh', interior_h_in: 'ih' };
+      brakes: 'brakes', tongue_ft: 'tng', axle_pos_ft: 'axp', empty_tongue_pct: 'ep', deck_h_in: 'dh', interior_h_in: 'ih', coupler_h_in: 'cplh' };
     const trEst = {}, trRef = {};
     if (has.has('trailer_estimated_fields')) for (const e of rows(ref, 'SELECT trailer_id, field FROM trailer_estimated_fields')) (trEst[e.trailer_id] = trEst[e.trailer_id] || []).push(TKEY[e.field] || e.field);
     if (has.has('trailer_details')) for (const d of rows(ref, 'SELECT * FROM trailer_details')) trRef[d.trailer_id] = d;
@@ -452,7 +454,7 @@
       const o = {
         id: r.id, cat: r.category, name: r.name, type: r.hitch, len: r.length_ft, wid: r.width_ft, axles: r.axles,
         axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, brakes: r.brakes, src: r.source, tng: r.tongue_ft,
-        axp: r.axle_pos_ft, ep: r.empty_tongue_pct, dh: r.deck_h_in || 0, ih: r.interior_h_in || 0,
+        axp: r.axle_pos_ft, ep: r.empty_tongue_pct, dh: r.deck_h_in || 0, ih: r.interior_h_in || 0, cplh: r.coupler_h_in || 0,
       };
       if (trEst[r.id]) o.est = trEst[r.id];
       const d = trRef[r.id];

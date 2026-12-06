@@ -42,6 +42,7 @@ db/schema.sql                  Reference database schema (tables, keys, constrai
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
 db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
 db/seed_heights.sql            Overall height, load-floor height and bed depth / cargo interior height per vehicle; deck and interior / side height per trailer
+db/seed_hitch.sql              Unloaded ball height and hitch drop per 1,000 lb for every vehicle; level coupler height for the hand-written trailers
 db/seed_trailers.sql           Trailer library (generated from data/trailer-library.xlsx; don't edit by hand)
 data/trailer-library.xlsx      Trailer library workbook: edit this to add or fix real trailer models
 data/towplanner.sqlite         Built reference database (generated from db/, committed for hosting)
@@ -81,7 +82,7 @@ Views `v_trucks` and `v_trailers` join in category labels and derived values. Tr
 
 **Everything else:**
 
-1. Edit `db/seed.sql`, `db/seed_dimensions.sql`, `db/seed_heights.sql` (or `db/schema.sql`).
+1. Edit `db/seed.sql`, `db/seed_dimensions.sql`, `db/seed_heights.sql`, `db/seed_hitch.sql` (or `db/schema.sql`).
 2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks), stamps version tags on the CSS, JS and database links in `index.html` so browsers don't mix new and cached files, and rebuilds the offline file. After editing only `css/` or `js/`, run `npm run stamp && npm run build:offline`.
 3. Commit the `db/` changes together with the rebuilt files.
 
