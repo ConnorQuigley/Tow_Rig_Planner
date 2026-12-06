@@ -6,18 +6,18 @@
 <title>Tow Rig Planner</title>
 <meta name="description" content="Plan a tow: pick a truck and trailer, place the load, and check tongue weight, axle loads, ratings, tie-downs, route laws and rentals.">
 <meta name="theme-color" content="#23282c">
-<link rel="icon" href="img/brand/favicon-32.png?v=9c377f4026" sizes="32x32" type="image/png">
-<link rel="icon" href="img/brand/icon-192.png?v=44c534767b" sizes="192x192" type="image/png">
+<link rel="icon" href="img/brand/favicon-32.png?v=3f9d8f6852" sizes="32x32" type="image/png">
+<link rel="icon" href="img/brand/favicon-96.png?v=5e0e64d65c" sizes="96x96" type="image/png">
 <link rel="apple-touch-icon" href="img/brand/apple-touch-icon.png?v=2cc92ceadc">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tow Rig Planner">
 <meta name="application-name" content="Tow Rig Planner">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=5475499f4f">
+<link rel="stylesheet" href="css/styles.css?v=23e7e5cb3c">
 </head>
 <body>
-<div class="boot" id="boot" role="status" aria-live="polite"><div><img class="boot-logo" src="img/brand/logo-mark.png?v=9f4a5aec2e" width="480" height="266" alt=""><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
+<div class="boot" id="boot" role="status" aria-live="polite"><div><img class="boot-logo lt" src="img/brand/logo-mark.png?v=9f4a5aec2e" width="480" height="266" alt=""><img class="boot-logo dk" src="img/brand/logo-mark-dark.png?v=c0340362d6" width="480" height="266" alt=""><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
 
 <div class="fab" id="fab"><button id="fRef" title="Recalculate every section from the current inputs">↻ Refresh</button><details id="fRst"><summary>Reset ▾</summary><div class="menu">
 <button data-rst="rig">Rigging options and item types</button>
@@ -29,7 +29,7 @@
 <button data-rst="all" class="danger">Start over (everything)</button>
 </div></details><span id="fMsg" aria-live="polite"></span></div>
 <header class="band"><div class="wrap">
-<h1 class="brand"><img class="brand-logo" src="img/brand/logo-header.png?v=9f9594149f" width="1000" height="271" alt="TRP Tow Rig Planner"></h1>
+<h1 class="brand"><img class="brand-logo lt" src="img/brand/logo-header.png?v=9f9594149f" width="1000" height="271" alt="TRP Tow Rig Planner"><img class="brand-logo dk" src="img/brand/logo-header-dark.png?v=b7ff48b239" width="1000" height="271" alt="TRP Tow Rig Planner"></h1>
 <p class="sub">Pick from over 200 trucks, SUVs, vans and commercial trucks back to 1990 and dozens of trailers, drag the load around, and watch tongue weight, axle loads and ratings update live. Let it find the right truck or trailer for a load, plan the route, run the pre-trip checklist and export a PDF report.</p>
 <div class="pickers">
 <div class="picker">
@@ -260,7 +260,7 @@
 <p class="foot">Calculations use moments about each axle and assume a level rig; real scale weights can differ by a few percent. Vehicle data: “Manufacturer chart” presets come from Ram's published 2021 and 2025 towing charts; “Spec listing” presets from published per-configuration spec listings (cars.com, auto123, iSeeCars, Edmunds) and Ford's towing guide; “Approximate” presets are class-typical values for that generation and must be checked against your truck. Rental trailer weights are from U-Haul's published equipment specs; other trailers are typical for their size. State rules are summarized from published state-by-state compilations and can be out of date or apply only to certain trailer types or commercial use. Sources: <a href="https://s3.amazonaws.com/chryslermedia.iconicweb.com/mediasite/specs/2025_Ram_1500_Towingo641sfdhdb3h854lbudqh2hi23.pdf">2025 Ram 1500 towing charts</a>, <a href="https://www.dieselarmy.com/?p=230438">2025 Ram HD Cummins charts</a>, <a href="https://www.vdm.ford.com/content/dam/brand_ford/en_us/brand/towing/pdf/2025-Ford-F150-Towing-Guide-1.pdf">2025 Ford F-150 towing guide</a>, <a href="https://www.uhaul.com/trailers">U-Haul trailers</a>, <a href="https://www.rvtravel.com/trailer-brake-laws-50-states-1100/">RVtravel 50-state brake summary</a>, <a href="https://regulations.justia.com/states/pennsylvania/title-67/part-i/subpart-a/article-vii/chapter-175/subchapter-g/section-175-123">Pennsylvania Code §175.123</a>.</p>
 </div></section>
 <footer class="band site-foot" id="about"><div class="wrap">
-<div class="foot-brand"><img src="img/brand/logo-mark.png?v=9f4a5aec2e" width="480" height="266" alt="Tow Rig Planner" loading="lazy"></div>
+<div class="foot-brand"><img class="lt" src="img/brand/logo-mark.png?v=9f4a5aec2e" width="480" height="266" alt="Tow Rig Planner" loading="lazy"><img class="dk" src="img/brand/logo-mark-dark.png?v=c0340362d6" width="480" height="266" alt="Tow Rig Planner" loading="lazy"></div>
 <h2>Data and storage</h2>
 <dl>
 <div><dt>Reference database</dt><dd id="dbVer">–</dd></div>
@@ -276,6 +276,6 @@
 <script src="js/db.js?v=a5c383a802" data-db-version="e7b2fec38e"></script>
 <script src="js/plan3d.js?v=c87cff857b"></script>
 <script src="js/tickets.js?v=aedb737a85"></script>
-<script src="js/app.js?v=923a6296d8"></script>
+<script src="js/app.js?v=5340b42645"></script>
 </body>
 </html>

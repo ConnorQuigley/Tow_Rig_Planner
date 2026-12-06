@@ -102,10 +102,16 @@ picks it up.
 
 | File | Used for | Notes |
 |---|---|---|
-| `logo-header.png` | Header banner in the app; top of the PDF report | Wide logo with the name. About 1000 px wide; navy on transparent (a light plate is added in dark mode). |
-| `logo-mark.png` | Footer, loading screen, every PDF page footer | Small truck-and-trailer mark with the name. About 480 px wide. |
-| `app-icon.png` | Source for the app icons | Square, 1024 px, full-bleed background. |
-| `favicon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Browser tab, Android / installed app, iPhone and iPad home screen | Generated from `app-icon.png` by `python3 tools/brand-icons.py` (needs Pillow), or export those sizes from any image editor. |
+| `logo-header.png` | Header banner on light backgrounds (light mode, printing); top of the PDF report | Wide logo with the name. About 1000 px wide; navy text, white truck, transparent background. |
+| `logo-header-dark.png` | Header banner in dark mode | Same logo for dark backgrounds: white text and outlines, dark blue-grey truck. |
+| `logo-mark.png` | Footer and loading screen in light mode; every PDF page footer | Small truck-and-trailer mark with the name. About 480 px wide. |
+| `logo-mark-dark.png` | Footer and loading screen in dark mode | Dark-background version of the mark. |
+| `tab-icon.png` | Source for the browser-tab icons (`favicon-32.png`, `favicon-96.png`) | Square, 1024 px. |
+| `app-icon.png` | Source for the home-screen icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) | Square, 1024 px, full-bleed background. |
+
+`python3 tools/brand-icons.py` (needs Pillow) regenerates the icon sizes from `tab-icon.png` and `app-icon.png`;
+`python3 tools/brand-dark.py` makes the two `*-dark.png` logos from the light ones by recolouring them (or supply your
+own dark versions). Any image editor that exports those sizes works too.
 
 If a new header or mark file has a different shape, update the `width`/`height` attributes on its `<img>` tags in
 `index.html` (they only reserve space while the image loads). The PDF reads the images from the page, so it follows

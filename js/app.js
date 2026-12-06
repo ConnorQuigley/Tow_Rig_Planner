@@ -883,7 +883,7 @@ async function buildPdf(){
  // title block
  doc.setFillColor(243,244,245);doc.rect(0,0,PW,92,'F');doc.setFillColor(255,200,30);doc.rect(0,92,PW,3,'F');
  font(22,true);doc.text('Tow rig weight and load report',M,44);
- {const lg=await brandImg('.brand-logo');if(lg){const room=PW-M-(M+doc.getTextWidth('Tow rig weight and load report')+18),w=Math.min(190,room,lg.w),h=w*lg.h/lg.w;if(w>60)doc.addImage(lg.data,'PNG',PW-M-w,(92-h)/2,w,h)}}
+ {const lg=await brandImg('.brand-logo.lt');if(lg){const room=PW-M-(M+doc.getTextWidth('Tow rig weight and load report')+18),w=Math.min(190,room,lg.w),h=w*lg.h/lg.w;if(w>60)doc.addImage(lg.data,'PNG',PW-M-w,(92-h)/2,w,h)}}
  font(22,true);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
  y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(c.none?`No trailer · Truck ${fmt(c.truck)} lb · Payload left ${fmt(c.payCap-c.pay)} lb`:`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
  const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
@@ -949,7 +949,7 @@ async function buildPdf(){
    font(9.5,true);doc.text(`${res.d} of ${res.n} ${tally} at time of report.`,M,y);y+=40;
    doc.setDrawColor(120);doc.setLineWidth(.6);doc.line(M,y,M+230,y);doc.line(M+280,y,M+CW,y);font(8.5,false,[93,101,107]);doc.text('Inspected by (signature)',M,y+11);doc.text('Date and time',M+280,y+11)})}
  // footer on every page
- const pages=doc.getNumberOfPages(),mk=await brandImg('.foot-brand img'),mw=mk?34:0,mh=mk?mw*mk.h/mk.w:0;for(let i=1;i<=pages;i++){doc.setPage(i);font(7.5,false,[120,126,131]);if(mk)doc.addImage(mk.data,'PNG',M,PH-30-mh/2,mw,mh);doc.text(A(`${st.id} · Calculated estimates from entered and published ratings; confirm with door-jamb labels, trailer VIN plate and a scale. State rules summarized from published compilations; verify with each state.`),M+(mk?mw+8:0),PH-26,{maxWidth:CW-60-(mk?mw+8:0)});doc.text(`Page ${i} of ${pages}`,PW-M,PH-26,{align:'right'})}
+ const pages=doc.getNumberOfPages(),mk=await brandImg('.foot-brand img.lt'),mw=mk?34:0,mh=mk?mw*mk.h/mk.w:0;for(let i=1;i<=pages;i++){doc.setPage(i);font(7.5,false,[120,126,131]);if(mk)doc.addImage(mk.data,'PNG',M,PH-30-mh/2,mw,mh);doc.text(A(`${st.id} · Calculated estimates from entered and published ratings; confirm with door-jamb labels, trailer VIN plate and a scale. State rules summarized from published compilations; verify with each state.`),M+(mk?mw+8:0),PH-26,{maxWidth:CW-60-(mk?mw+8:0)});doc.text(`Page ${i} of ${pages}`,PW-M,PH-26,{align:'right'})}
  return{blob:doc.output('blob'),name:`${st.id}_${st.day}.pdf`}
 }
 $('#pdfGo').onclick=async()=>{const m=$('#pdfMsg'),b=$('#pdfGo');b.disabled=true;m.textContent='Building the PDF…';
