@@ -17,6 +17,8 @@ const tag = (attr, p) => {
 };
 tag('href', 'css/styles.css');
 tag('src', 'js/db.js');
+tag('src', 'js/plan3d.js');
+tag('src', 'js/tickets.js');
 tag('src', 'js/app.js');
 html = html.replace(/(<script src="js\/db\.js\?v=[0-9a-f]+")( data-db-version="[0-9a-f]*")?/, `$1 data-db-version="${hash('data/towplanner.sqlite')}"`);
 fs.writeFileSync(file, html);

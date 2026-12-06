@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=35c694eb90">
+<link rel="stylesheet" href="css/styles.css?v=3fc8bd1f0d">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -29,6 +29,7 @@
 <div class="grid">
 <label>Find a truck<input id="tSearch" placeholder="e.g. F-250, Tundra, 2019" autocomplete="off"></label>
 <label>Truck<select id="qTruck"></select></label>
+<label>Find a trailer<input id="rSearch" placeholder="e.g. 7x16, Big Tex, gooseneck" autocomplete="off" type="search"></label>
 <label>Trailer<select id="qTrailer"></select></label>
 <label>People in the cab (incl. driver)<input id="qPeople" type="number" min="0" max="6" inputmode="numeric"></label>
 </div>
@@ -70,7 +71,11 @@
 <h2>Load plan and weigh ticket</h2>
 <div class="rig">
 <div>
-<svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg>
+<div class="viewsw" role="group" aria-label="Plan view"><button type="button" id="v2d" aria-pressed="true">2D plan</button><button type="button" id="v3d" aria-pressed="false">3D view</button></div>
+<div class="plan-wrap" id="planWrap"><svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg></div>
+<div id="plan3d" class="p3" hidden><div class="p3-stage"><p class="p3-msg" role="status" hidden></p></div>
+<div class="p3-bar"><div class="p3-btns" role="group" aria-label="Camera"><button type="button" data-p3="iso" aria-pressed="true">3/4</button><button type="button" data-p3="top" aria-pressed="false">Top</button><button type="button" data-p3="side" aria-pressed="false">Side</button><button type="button" data-p3="rear" aria-pressed="false">Rear</button><button type="button" data-p3z="in" aria-label="Zoom in">+</button><button type="button" data-p3z="out" aria-label="Zoom out">−</button></div>
+<p class="hint">Drag an item to move it between the trailer, bed and staging area. Drag empty space to turn the view, right-drag or Shift-drag (two fingers on a phone) to pan, scroll or pinch to zoom. Set an item's height in its details below.</p></div></div>
 <div class="tools">
 <label>Add cargo<select id="addSel"></select></label>
 <button id="addT" class="pri">Add to trailer</button><button id="addB">Add to bed</button>
@@ -89,7 +94,7 @@
 <div class="btns"><button class="pri" id="bAddT">Load onto trailer</button><button id="bAddB">Load into truck bed</button><button id="bMaxT">Most the trailer can take</button><button id="bMaxB">Most the bed can take</button></div>
 <p class="hint">Weights are typical loose (uncompacted) values; wet material can weigh 20–25% more. When the yard sells by the ton or weighs your load, use that number instead.</p>
 </div>
-<label class="chk on-road"><input type="checkbox" id="showDims">Show measurements on every item (the selected item always shows them)</label>
+<label class="chk on-road" id="showDimsWrap"><input type="checkbox" id="showDims">Show measurements on every item (the selected item always shows them)</label>
 <div id="sel"></div>
 <details id="lsWrap" open><summary>Load sheet: where each item goes</summary><p class="hint">Measured from the front wall and the right-hand (passenger) side of the trailer deck or truck bed, looking forward. “Edge” is the item's nearest edge; “center” is its middle.</p><div class="scroll"><table class="stack" id="loadSheet"></table></div></details>
 </div>
@@ -175,7 +180,33 @@
 <div class="btns"><button id="rcReset">Clear all ticks</button></div>
 </div></section>
 
-<section class="band" id="report"><div class="wrap">
+<section class="band" id="scale"><div class="wrap">
+<h2>Scale tickets</h2>
+<p class="sub">Weigh the loaded rig at a CAT Scale (or any certified scale), photograph the ticket, and the planner reads the weights off it. Tickets are kept on this device with their photos, and you can check them against the plan or against each other.</p>
+<div class="card tk-find" id="tkFind"><h3>Find a CAT Scale</h3>
+<p class="hint" style="margin:0 0 8px">Enter a town and state to look up the 5 nearest CAT Scales, or open the locator and search there.</p>
+<div class="grid tk-find-g"><label>Town or city<input id="clTown" autocomplete="address-level2" placeholder="e.g. Effingham"></label><label>State or province<select id="clState" autocomplete="address-level1"><option value="">Choose</option></select></label></div>
+<div class="btns"><a class="btn pri" id="clGo" href="https://catscale.com/cat-scale-locator/" target="_blank" rel="noopener">Open the CAT Scale locator</a><a class="btn" id="clMap" href="#" target="_blank" rel="noopener" hidden>Nearest on a map</a></div>
+<p class="hint" id="clMsg" aria-live="polite"></p>
+</div>
+<div class="two tk-two">
+<div class="card" id="tkCap"><h3>Add a ticket</h3>
+<div class="btns tk-btns"><button type="button" class="pri" id="tkCamBtn">Take a photo</button><input type="file" accept="image/*" capture="environment" id="tkCam" class="sr" tabindex="-1" aria-hidden="true"><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
+<p class="hint">Lay the ticket flat in good light and fill the frame. The first time, your browser asks to use the camera: allow it. The text is read on this device; nothing is uploaded. Always check the figures against the paper ticket.</p>
+<div id="tkCamMsg" class="tk-cammsg" role="alert" hidden></div>
+<div id="tkEdit"></div>
+</div>
+<div class="card"><h3>Saved tickets</h3><div id="tkList"></div></div>
+</div>
+<div id="tkCmp" class="tk-cmp"></div>
+<details class="mt-6"><summary>How to weigh a pickup and trailer on a CAT Scale</summary><ul class="tight">
+<li>Pull on with the truck's front axle on the first platform, the rear axle on the second and the trailer axles on the third. The ticket's <b>Steer</b> is the front axle, <b>Drive</b> the rear axle and <b>Trailer</b> the trailer axles.</li>
+<li>For tongue weight, weigh hooked up first, then unhook the trailer and weigh the truck alone (a reweigh at the same scale within 24 hours is discounted). Tick both tickets here to see the real tongue and trailer weight.</li>
+<li>With a weight-distribution hitch, a third weigh hooked up with the bars off shows how much front-axle weight the bars put back.</li>
+<li>Weigh with people, fuel and gear aboard as you'll travel. Compare each axle with the door-jamb ratings (FAWR, RAWR) and the gross with GCWR.</li></ul></details>
+</div></section>
+
+<section class="band bg-card" id="report"><div class="wrap">
 <h2>PDF report</h2>
 <p class="sub">A dated record of the rig, the load plan, every weight against its rating and any warnings. Useful at a rental counter, for an employer, or to keep with the trip paperwork. The date, time and time zone are stamped when you create it.</p>
 <div class="grid">
@@ -191,6 +222,7 @@
 <div class="mt-8">
 <label class="chk"><input type="checkbox" id="pCheck">Include the gear checklist</label>
 <label class="chk"><input type="checkbox" id="pLaws">Include state laws for the planned route</label>
+<label class="chk"><input type="checkbox" id="pTk">Include saved scale tickets</label>
 <label class="chk"><input type="checkbox" id="pRig">Include the rigging plan and rigging checklist</label>
 <label class="chk"><input type="checkbox" id="pPlan">Include the load plan drawing</label>
 <p class="hint">The checklists print last, on their own sheet: the gear checklist on the front and the rigging checklist on the back. The sheet always starts on an odd page (a blank page is added if needed), so with two-sided printing it comes out as one loose sheet you can hand to whoever is rigging.</p>
@@ -199,7 +231,7 @@
 <div class="msg" id="pdfMsg" aria-live="polite"></div>
 </div></section>
 
-<section class="band bg-card" id="practices"><div class="wrap">
+<section class="band" id="practices"><div class="wrap">
 <h2>Towing best practices</h2>
 <ul class="prac">
 <li><b>Tongue weight 10–15%</b> of loaded trailer weight for bumper-pull trailers; 15–25% pin weight for fifth wheels and goosenecks. Too little causes sway.</li>
@@ -230,7 +262,9 @@
 
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/sql.js/sql-wasm.js"></script>
-<script src="js/db.js?v=625feef779" data-db-version="f16d6dbf2a"></script>
-<script src="js/app.js?v=c3e0629f1d"></script>
+<script src="js/db.js?v=bb2eddb6e5" data-db-version="f400701a55"></script>
+<script src="js/plan3d.js?v=e35fb1b567"></script>
+<script src="js/tickets.js?v=aedb737a85"></script>
+<script src="js/app.js?v=adf8b6fe55"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Builds offline/tow-rig-planner-offline.html: one self-contained file with the stylesheet, scripts,
-// jsPDF, sql.js (WebAssembly) and the reference database all inlined, so it opens with no server or internet.
+// jsPDF, three.js, sql.js (WebAssembly) and the reference database all inlined, so it opens with no server or internet.
 // Usage: node tools/build-offline.mjs   (run build-db first if db/ changed)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +24,10 @@ swap('<script src="vendor/sql.js/sql-wasm.js"></script>',
   inlineScript(`window.TOWDB_EMBED={wasm:"${read('vendor/sql.js/sql-wasm.wasm', null).toString('base64')}",db:"${read('data/towplanner.sqlite', null).toString('base64')}"};`) +
   '\n' + inlineScript(read('vendor/sql.js/sql-wasm.js')));
 swap('<script src="js/db.js"></script>', inlineScript(read('js/db.js')));
+// three.js is lazy-loaded on the web; inline it here so the 3D view works with no server
+swap('<script src="js/plan3d.js"></script>', inlineScript(read('vendor/three/three.min.js')) + '\n' + inlineScript(read('js/plan3d.js')));
+// scale tickets: the ticket reader (Tesseract, ~11 MB) is not inlined; the offline file asks for typed figures instead
+swap('<script src="js/tickets.js"></script>', inlineScript(read('js/tickets.js')));
 swap('<script src="js/app.js"></script>', inlineScript(read('js/app.js')));
 
 const out = path.join(root, 'offline', 'tow-rig-planner-offline.html');
