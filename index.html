@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=3fc8bd1f0d">
+<link rel="stylesheet" href="css/styles.css?v=03f9392a3a">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -26,12 +26,16 @@
 <header class="band"><div class="wrap">
 <h1>Tow rig planner</h1>
 <p class="sub">Pick from over 200 trucks, SUVs, vans and commercial trucks back to 1990 and dozens of trailers, drag the load around, and watch tongue weight, axle loads and ratings update live. Let it find the right truck or trailer for a load, plan the route, run the pre-trip checklist and export a PDF report.</p>
-<div class="grid">
-<label>Find a truck<input id="tSearch" placeholder="e.g. F-250, Tundra, 2019" autocomplete="off"></label>
-<label>Truck<select id="qTruck"></select></label>
+<div class="pickers">
+<div class="picker">
+<label>Find a truck<input id="tSearch" placeholder="e.g. F-250, Tundra, 2019" autocomplete="off" type="search"></label>
+<div class="chips" id="tCats" role="group" aria-label="Show these truck types"></div>
+<div class="pick-row"><label>Truck<select id="qTruck"></select></label>
+<label class="pick-n">People in the cab (incl. driver)<input id="qPeople" type="number" min="0" max="6" inputmode="numeric"></label></div></div>
+<div class="picker">
 <label>Find a trailer<input id="rSearch" placeholder="e.g. 7x16, Big Tex, gooseneck" autocomplete="off" type="search"></label>
-<label>Trailer<select id="qTrailer"></select></label>
-<label>People in the cab (incl. driver)<input id="qPeople" type="number" min="0" max="6" inputmode="numeric"></label>
+<div class="chips" id="rCats" role="group" aria-label="Show these trailer types"></div>
+<div class="pick-row"><label>Trailer<select id="qTrailer"></select></label></div></div>
 </div>
 <div id="tInfo" class="hint"></div>
 <div class="drawer-btns"><button type="button" class="pri" data-drawer="details" aria-controls="details" aria-expanded="false">View or edit truck and trailer</button><button type="button" data-drawer="finder" aria-controls="finder" aria-expanded="false">Find the ideal setup</button></div>
@@ -265,6 +269,6 @@
 <script src="js/db.js?v=bb2eddb6e5" data-db-version="f400701a55"></script>
 <script src="js/plan3d.js?v=e35fb1b567"></script>
 <script src="js/tickets.js?v=aedb737a85"></script>
-<script src="js/app.js?v=adf8b6fe55"></script>
+<script src="js/app.js?v=dff15ad81e"></script>
 </body>
 </html>
