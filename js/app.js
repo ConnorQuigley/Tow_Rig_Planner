@@ -473,7 +473,7 @@ function levelSvg(lv){// protractor scaled to the trailer: the acceptable band f
  const arc=(d0,d1,col)=>{const[a,b]=[pt(d0,R),pt(d1,R)];return`<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}A${R} ${R} 0 0 1 ${b[0].toFixed(1)} ${b[1].toFixed(1)}" fill="none" stroke="${col}" stroke-width="14"/>`};
  let s=arc(-Rg,Rg,'#e0533d')+arc(lv.okDeg[0],lv.okDeg[1],'#f0a020')+arc(lv.sweet[0],lv.sweet[1],'#2fbf7a');
  for(let d=-Rg;d<=Rg+1e-9;d+=step){const[a,b]=[pt(d,R+7),pt(d,R-7)],l=pt(d,R+17);s+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#1a1a1a" stroke-width="1"/><text x="${l[0].toFixed(1)}" y="${(l[1]+4).toFixed(1)}" font-size="10" text-anchor="middle" fill="#3a3a3a">${d>0?'+':''}${+d.toFixed(1)}°</text>`}
- const n0=pt(lv.deg,R-30),n=pt(lv.deg,R+4),tilt=Math.max(-25,Math.min(25,-lv.deg*sc/2));
+ const n0=pt(lv.deg,R-30),n=pt(lv.deg,R+4),tilt=Math.max(-25,Math.min(25,lv.deg*sc/2));
  s+=`<line x1="${cx-62}" y1="${cy-19}" x2="${cx+62}" y2="${cy-19}" stroke="#8a8f93" stroke-dasharray="3 3"/>`;
  s+=`<g transform="translate(${cx+8} ${cy-24}) rotate(${tilt.toFixed(2)})"><rect x="-30" y="-17" width="62" height="17" rx="2" fill="#c9d0d5" stroke="#1a1a1a"/><line x1="-30" y1="-4" x2="-50" y2="-4" stroke="#1a1a1a" stroke-width="2.5"/><circle cx="-51" cy="-4" r="2.8" fill="#1a1a1a"/><circle cx="8" cy="0" r="5.5" fill="#1a1a1a"/></g>`;
  s+=`<line x1="${n0[0].toFixed(1)}" y1="${n0[1].toFixed(1)}" x2="${n[0].toFixed(1)}" y2="${n[1].toFixed(1)}" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>`;
