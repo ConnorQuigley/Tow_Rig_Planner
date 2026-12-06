@@ -54,12 +54,13 @@ function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
  if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
  items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.3},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.3},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
- route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
+ route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,filt:{truck:[],trailer:[]},find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 if(!S||!S.truck||!S.items)S=sample();else uid=Math.max(0,...S.items.map(i=>i.id))+1;
 fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};else fillTr(S.trailer,S.trailerP);MY.forEach(t=>fillTr(t));
 if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')S.find.cat='suvs';
+if(!S.filt||!Array.isArray(S.filt.truck)||!Array.isArray(S.filt.trailer))S.filt={truck:[],trailer:[]};
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
 const save=()=>{try{TowDB.user.savePlan(S)}catch(e){console.error(e)}};
 let sel=null,V=false,lastStates=null,p3on=false,tickets=null;
@@ -395,21 +396,31 @@ function buildForms(){setTimeout(renderMy);
  if(!noTr(r)){$('#c-hw').oninput=e=>{S.hw=+e.target.value||0;save();render(false)};$('#c-wdh').onchange=e=>{S.wdh.on=e.target.checked;save();render(false)};
  $('#c-f').oninput=e=>{S.wdh.f=clamp(+e.target.value||0,0,100);save();render(false)}}
 }
-function truckOpts(q){q=(q||'').toLowerCase().trim();const words=q.split(/\s+/).filter(Boolean);
- const m=t=>words.every(w=>(t.name+' '+CATS[t.cat]+' class '+t.cls).toLowerCase().includes(w));
- let h=Object.keys(CATS).map(k=>{const L=TDB.filter(t=>t.cat===k&&m(t));return L.length?`<optgroup label="${CATS[k]}">${L.map(t=>`<option value="${t.id}">${esc(t.model+' · '+t.trim+' · '+t.eng+' · Class '+t.cls)}</option>`).join('')}</optgroup>`:''}).join('');
- $('#qTruck').innerHTML=h+`<option value="custom">${S.truckP==='custom'?esc(S.truck.name||'Custom'):'Custom (my numbers)'}</option>`;
- $('#qTruck').value=byId(S.truckP)&&m(byId(S.truckP))?S.truckP:'custom'}
+// category filter buttons under each search box: none pressed = every type; several can be pressed at once
+// search words match the start of a word ("ram" finds Ram, not body-on-frame); word lists are cached per model
+const hayCache=new WeakMap(),wordsOf=(t,f)=>{let v=hayCache.get(t);if(!v){v=f().split(/[\s,·()/]+/).filter(Boolean);hayCache.set(t,v)}return v};
+const CHIP_T={cuv:'Compact SUV',msuv:'Midsize SUV',bof:'Full-size SUV',mid:'Midsize pickup',half:'Half-ton',hd:'3/4-ton',drw:'1-ton',van:'Van',com:'Commercial'};
+const CHIP_R={util:'Utility & dump',enc:'Enclosed',car:'Car & equipment',tt:'Travel trailer',horse:'Horse & stock',boat:'Boat',fw:'Fifth wheel',gn:'Gooseneck'};
+function chips(box,names,full,on,counts){const el=$(box);if(!el)return;
+ el.innerHTML=`<button type="button" data-cat="" aria-pressed="${!on.length}">All</button>`+Object.keys(full).map(k=>`<button type="button" data-cat="${k}" aria-pressed="${on.includes(k)}" title="${esc(full[k])}"${counts[k]?'':' class="none"'}>${esc(names[k]||full[k])} <small>${counts[k]||0}</small></button>`).join('')}
+function toggleCat(kind,k){const L=S.filt[kind];S.filt[kind]=!k?[]:L.includes(k)?L.filter(x=>x!==k):L.concat(k);save();kind==='truck'?truckOpts($('#tSearch').value):trailerOpts()}
+function truckOpts(q){q=(q||'').toLowerCase().trim();const words=q.split(/\s+/).filter(Boolean),on=S.filt.truck.filter(k=>CATS[k]);
+ const m=t=>{const hw=wordsOf(t,()=>(t.name+' '+CATS[t.cat]+' '+(CHIP_T[t.cat]||'')+' class '+t.cls).toLowerCase());return words.every(w=>hw.some(x=>x.startsWith(w)))};
+ const opt=t=>`<option value="${t.id}">${esc(t.model+' · '+t.trim+' · '+t.eng+' · Class '+t.cls)}</option>`,counts={};let n=0;
+ let h=Object.keys(CATS).map(k=>{const L=TDB.filter(t=>t.cat===k&&m(t));counts[k]=L.length;if(on.length&&!on.includes(k))return'';n+=L.length;return L.length?`<optgroup label="${CATS[k]} (${L.length})">${L.map(opt).join('')}</optgroup>`:''}).join('');
+ const cur=byId(S.truckP),shown=cur&&m(cur)&&(!on.length||on.includes(cur.cat));
+ $('#qTruck').innerHTML=(words.length||on.length?`<option disabled value="">${n?`${n} vehicle${n>1?'s':''} match`:'No vehicles match'}</option>`:'')+(cur&&!shown?`<optgroup label="Selected">${opt(cur)}</optgroup>`:'')+h+`<option value="custom">${S.truckP==='custom'?esc(S.truck.name||'Custom'):'Custom (my numbers)'}</option>`;
+ $('#qTruck').value=cur?S.truckP:'custom';chips('#tCats',CHIP_T,CATS,on,counts)}
 // trailer menu, narrowed by the "Find a trailer" box: every word must match the name, brand, model, type, category,
 // size (7x16 / 7×16 / 16 ft) or GVWR; the selected trailer always stays in the list
 const trNorm=v=>String(v||'').toLowerCase().replace(/×/g,'x').replace(/(\d)\s*x\s*(\d)/g,'$1x$2').replace(/["”]/g,' in').replace(/\s+/g,' ');
 const trHay=t=>trNorm([t.name,t.brand,t.model,TCATS[t.cat],{bp:'bumper pull tag',fw:'fifth wheel 5th wheel',gn:'gooseneck'}[t.type],`${t.wid}x${t.len}`,`${t.len} ft`,t.gvwr,t.axles===1?'single axle':t.axles===2?'tandem':t.axles===3?'triple':''].join(' '));
-function trailerOpts(q){if(q==null)q=($('#rSearch')||{}).value||'';const words=trNorm(q).split(' ').filter(Boolean),m=t=>words.every(w=>trHay(t).includes(w));
+function trailerOpts(q){if(q==null)q=($('#rSearch')||{}).value||'';const words=trNorm(q).split(' ').filter(Boolean),on=S.filt.trailer.filter(k=>TCATS[k]),mw=t=>{const hw=wordsOf(t,()=>trHay(t));return words.every(w=>hw.some(x=>x.startsWith(w)))},m=t=>mw(t)&&(!on.length||on.includes(t.cat)),counts={};
  const opt=t=>`<option value="${t.id}">${esc(t.name)} · ${fmt(t.gvwr)} lb</option>`;let n=0;
- const groups=Object.keys(TCATS).map(k=>{const L=TR.filter(t=>t.cat===k&&m(t));n+=L.length;return L.length?`<optgroup label="${TCATS[k]} (${L.length})">${L.map(opt).join('')}</optgroup>`:''}).join('');
+ const groups=Object.keys(TCATS).map(k=>{const L=TR.filter(t=>t.cat===k&&m(t));counts[k]=TR.filter(t=>t.cat===k&&mw(t)).length;n+=L.length;return L.length?`<optgroup label="${TCATS[k]} (${L.length})">${L.map(opt).join('')}</optgroup>`:''}).join('');
  const mine=MY.filter(m);n+=mine.length;const cur=trById(S.trailerP),keep=cur&&S.trailerP!=='none'&&!m(cur)?`<optgroup label="Selected">${opt(cur)}</optgroup>`:'';
- $('#qTrailer').innerHTML=(words.length?`<option disabled value="">${n?`${n} trailer${n>1?'s':''} match “${esc(q.trim())}”`:`No trailers match “${esc(q.trim())}”`}</option>`:'')+`<option value="none">No trailer (truck only)</option>`+keep+groups+(mine.length?`<optgroup label="My saved trailers">${mine.map(opt).join('')}</optgroup>`:'')+`<option value="custom">${S.trailerP==='custom'?esc(S.trailer.name||'Custom'):S.trailerPrev&&S.trailerPrev.P==='custom'?esc(S.trailerPrev.trailer.name||'Custom'):'Custom (my numbers)'}</option>`;
- $('#qTrailer').value=trById(S.trailerP)?S.trailerP:'custom'}
+ $('#qTrailer').innerHTML=(words.length||on.length?`<option disabled value="">${n?`${n} trailer${n>1?'s':''} match${words.length?` “${esc(q.trim())}”`:''}`:`No trailers match${words.length?` “${esc(q.trim())}”`:''}`}</option>`:'')+`<option value="none">No trailer (truck only)</option>`+keep+groups+(mine.length?`<optgroup label="My saved trailers">${mine.map(opt).join('')}</optgroup>`:'')+`<option value="custom">${S.trailerP==='custom'?esc(S.trailer.name||'Custom'):S.trailerPrev&&S.trailerPrev.P==='custom'?esc(S.trailerPrev.trailer.name||'Custom'):'Custom (my numbers)'}</option>`;
+ $('#qTrailer').value=trById(S.trailerP)?S.trailerP:'custom';chips('#rCats',CHIP_R,TCATS,on,counts)}
 function truckInfo(){const t=S.truck,src=t.src||'custom',lab={chart:'Manufacturer chart',spec:'Spec listing',approx:'Approximate',custom:'Your numbers'}[src];
  const cls=src==='approx'?'warn':src==='custom'?'':'ok';
  const r=S.trailer,rl=r.brand&&(r.src==='maker'||r.src==='spec')?`${r.brand} ${r.src==='spec'?'spec listing':'published spec'}`:{rental:'U-Haul published spec',typical:'Typical for this size',maker:'Maker spec (one model)',spec:'Spec listing',mine:'Your saved trailer',none:'none (truck only)'}[r.src]||'Your numbers';
@@ -428,7 +439,7 @@ function trailerUI(){const none=noTr();
  ['#addT','#bal','#bAddT','#bMaxT','#fSameType'].forEach(q=>{const el=$(q);if(el)el.disabled=none});
  document.querySelectorAll('.rentR').forEach(x=>{x.disabled=none;x.closest('label')?.classList.toggle('off',none)});
  $('#addT').title=none?'Pick a trailer first':'';$('#bal').title=none?'Auto-balance sets trailer tongue weight; pick a trailer first':'Slide trailer cargo fore or aft to hit the target tongue weight';}
-$('#tSearch').oninput=e=>truckOpts(e.target.value);$('#rSearch').oninput=e=>trailerOpts(e.target.value);
+$('#tSearch').oninput=e=>truckOpts(e.target.value);$('#tCats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b)toggleCat('truck',b.dataset.cat)};$('#rCats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b)toggleCat('trailer',b.dataset.cat)};$('#rSearch').oninput=e=>trailerOpts(e.target.value);
 $('#qTruck').onchange=e=>setTruck(e.target.value);
 $('#qTrailer').onchange=e=>setTrailer(e.target.value);
 $('#qPeople').oninput=e=>{S.cab.n=Math.max(0,+e.target.value|0);$('#c-n').value=S.cab.n;save();render(false)};

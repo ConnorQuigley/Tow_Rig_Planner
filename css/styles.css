@@ -242,3 +242,18 @@ a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
 .tk-find a.btn:not(.pri){background:var(--bg)}
 /* ticket comparisons sit on the page background, not the weigh ticket's paper: use page colours */
 .tk-cmp .checks li span{color:var(--ink)}.tk-cmp .checks li{border-top-color:var(--line)}
+/* truck and trailer pickers: search, menu and category filter buttons */
+.pickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px}
+.picker{border:1px solid var(--line);border-radius:12px;padding:12px}
+.picker{display:flex;flex-direction:column}
+.pick-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:auto;padding-top:10px}.pick-row:has(.pick-n){grid-template-columns:minmax(0,1fr) minmax(0,9.5em)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+@media(max-width:600px){ /* one row of buttons, swiped sideways */
+ .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding:2px 12px;scroll-snap-type:x proximity}.chips::-webkit-scrollbar{display:none}
+ .chips button{flex:none;scroll-snap-align:start}
+ .pick-row:has(.pick-n){grid-template-columns:minmax(0,1fr) minmax(0,7.5em)}.pick-n{font-size:13px}}
+.chips button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px;background:var(--bg);line-height:1.2}
+.chips button small{font-weight:400;color:var(--mute);margin-left:2px}
+.chips button[aria-pressed="true"]{background:var(--yel);border-color:var(--yel);color:#1a1a1a}.chips button[aria-pressed="true"] small{color:#3a3a3a}
+.chips button.none:not([aria-pressed="true"]){opacity:.55}
+@media print{.chips{display:none}}
