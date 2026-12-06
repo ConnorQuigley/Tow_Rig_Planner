@@ -92,6 +92,24 @@ CREATE TABLE trailers (
 );
 CREATE INDEX trailers_category ON trailers(category);
 
+-- Where each library trailer's figures came from (rows imported from data/trailer-library.xlsx).
+CREATE TABLE trailer_details (
+  trailer_id   TEXT PRIMARY KEY REFERENCES trailers(id) ON DELETE CASCADE,
+  brand        TEXT NOT NULL,
+  model        TEXT NOT NULL,
+  data_basis   TEXT NOT NULL,       -- how the numbers were obtained
+  source_url   TEXT NOT NULL,
+  notes        TEXT NOT NULL DEFAULT '',
+  checked      TEXT NOT NULL        -- date the source page was read (YYYY-MM-DD)
+);
+
+-- Which figures on a trailer are estimates rather than published specs.
+CREATE TABLE trailer_estimated_fields (
+  trailer_id TEXT NOT NULL REFERENCES trailers(id) ON DELETE CASCADE,
+  field      TEXT NOT NULL CHECK (field IN ('length_ft','width_ft','axles','axle_capacity_lb','dry_lb','gvwr_lb','brakes','tongue_ft','axle_pos_ft','empty_tongue_pct')),
+  PRIMARY KEY (trailer_id, field)
+);
+
 -- ---------------------------------------------------------------- cargo
 CREATE TABLE cargo_items (
   id         INTEGER PRIMARY KEY,
