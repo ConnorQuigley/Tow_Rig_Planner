@@ -54,6 +54,8 @@ CREATE TABLE trucks (
   height_in     REAL NOT NULL DEFAULT 0,  -- overall unladen height (top of the box on box trucks)
   floor_in      REAL NOT NULL DEFAULT 0,  -- load floor above the ground (bed, cargo floor, box or flatbed deck)
   cargo_h_in    REAL NOT NULL DEFAULT 0,  -- bed depth (pickups), cargo / box interior height; 0 = open flatbed
+  ball_h_in     REAL NOT NULL DEFAULT 0,  -- unloaded, level ground: top of a 2-5/16 in ball on a flat (0 rise/drop) ball mount
+  hitch_sag_in  REAL NOT NULL DEFAULT 0,  -- how far the hitch drops per 1,000 lb of tongue weight, no weight distribution
   gvwr_class  TEXT NOT NULL,        -- FHWA class: 1, 2a, 2b, 3 ... 8
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
@@ -63,7 +65,7 @@ CREATE INDEX trucks_category ON trucks(category);
 -- Which figures on a truck are estimates rather than published specs.
 CREATE TABLE truck_estimated_fields (
   truck_id TEXT NOT NULL REFERENCES trucks(id) ON DELETE CASCADE,
-  field    TEXT NOT NULL CHECK (field IN ('curb','gvwr','gcwr','tow','fw','tw','fawr','rawr','wb','bed','oh','fp','bedw','wellw','ht','floorh','cargoh')),
+  field    TEXT NOT NULL CHECK (field IN ('curb','gvwr','gcwr','tow','fw','tw','fawr','rawr','wb','bed','oh','fp','bedw','wellw','ht','floorh','cargoh','hitchh','sag')),
   PRIMARY KEY (truck_id, field)
 );
 
@@ -92,6 +94,7 @@ CREATE TABLE trailers (
   empty_tongue_pct REAL NOT NULL,   -- empty trailer weight carried on the tongue, %
   deck_h_in   REAL NOT NULL DEFAULT 0,  -- deck / floor above the ground
   interior_h_in REAL NOT NULL DEFAULT 0, -- enclosed interior height, or side height of an open trailer; 0 = flat deck
+  coupler_h_in REAL NOT NULL DEFAULT 0,  -- trailer level: ground to the top of the ball in the coupler (bumper pull, gooseneck) or to the bottom of the pin plate (fifth wheel)
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
 );
@@ -111,7 +114,7 @@ CREATE TABLE trailer_details (
 -- Which figures on a trailer are estimates rather than published specs.
 CREATE TABLE trailer_estimated_fields (
   trailer_id TEXT NOT NULL REFERENCES trailers(id) ON DELETE CASCADE,
-  field      TEXT NOT NULL CHECK (field IN ('length_ft','width_ft','axles','axle_capacity_lb','dry_lb','gvwr_lb','brakes','tongue_ft','axle_pos_ft','empty_tongue_pct','deck_h_in','interior_h_in')),
+  field      TEXT NOT NULL CHECK (field IN ('length_ft','width_ft','axles','axle_capacity_lb','dry_lb','gvwr_lb','brakes','tongue_ft','axle_pos_ft','empty_tongue_pct','deck_h_in','interior_h_in','coupler_h_in')),
   PRIMARY KEY (trailer_id, field)
 );
 

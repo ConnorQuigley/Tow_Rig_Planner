@@ -257,3 +257,10 @@ a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
 .chips button[aria-pressed="true"]{background:var(--yel);border-color:var(--yel);color:#1a1a1a}.chips button[aria-pressed="true"] small{color:#3a3a3a}
 .chips button.none:not([aria-pressed="true"]){opacity:.55}
 @media print{.chips{display:none}}
+/* ticket: trailer level gauge */
+.lv{border-top:1px dashed #b9b3a0;margin-top:12px;padding-top:10px}
+.lv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}.lv-h b{font-size:18px}
+.lv-svg{display:block;width:100%;max-width:340px;height:auto;margin:4px auto 2px}
+.lv-t{margin:4px 0;font-size:13.5px;line-height:1.4}
+.lv-h .ok,.lv-t.ok{color:#0e7a4f}.lv-h .warn,.lv-t.warn{color:#a65600}.lv-h .bad,.lv-t.bad{color:#c3322a}
+.hitch-rec{display:flex;align-items:end}.hitch-rec button{min-height:44px;font-size:14px}
