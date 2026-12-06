@@ -180,15 +180,31 @@
       wheel(rig, 0, -wz, P.wr, ww); wheel(rig, 0, wz, P.wr, ww);
       wheel(rig, g.WB, -wz, P.wr, ww); wheel(rig, g.WB, wz, P.wr, ww);
       if (t.drw) { wheel(rig, g.WB, -wz - .8, P.wr, ww); wheel(rig, g.WB, wz + .8, P.wr, ww); }
+      // lower body panels get a wheel arch at each axle (so the tyres show), with a dark wheel-well liner behind the tyre
+      const aw = P.wr + .3, aTop = P.wr * 2 + .2, liner = mat(0x15191c, { rough: .9 }), inner = Math.max(.2, wz - ww / 2 - .02);
+      const body = (x0, x1, y0, y1, z0, z1, m) => {
+        if (y0 >= aTop) return blk(rig, x0, x1, y0, y1, z0, z1, m);
+        let x = x0;
+        for (const ax of [0, g.WB]) {
+          const a0 = ax - aw, a1 = ax + aw;
+          if (a1 <= x || a0 >= x1) continue;
+          if (a0 > x) blk(rig, x, a0, y0, y1, z0, z1, m);
+          const c0 = Math.max(x, a0), c1 = Math.min(x1, a1);
+          if (y1 > aTop) blk(rig, c0, c1, aTop, y1, z0, z1, m);
+          blk(rig, c0, c1, y0, Math.min(y1, aTop), -inner, inner, liner, false);
+          x = c1;
+        }
+        if (x < x1) blk(rig, x, x1, y0, y1, z0, z1, m);
+      };
       const front = g.truckFront, tail = g.tail;
       blk(rig, front - .25, front + .1, .9, 1.7, -hb + .1, hb - .1, trim); // front bumper
       if (P.split) {
         // frame rails under the cab and body
         blk(rig, P.cabB - .6, tail + .1, P.wr - .2, P.wr + .35, -1.5, -1.1, trim); blk(rig, P.cabB - .6, tail + .1, P.wr - .2, P.wr + .35, 1.1, 1.5, trim);
-        if (t.coe) { blk(rig, front, P.cabB, low, P.roof * .55, -hb, hb, paint); blk(rig, front, P.cabB, P.roof * .55, P.roof - .3, -hb + .1, hb - .1, glass); blk(rig, front + .3, P.cabB, P.roof - .3, P.roof, -hb + .1, hb - .1, paint); }
+        if (t.coe) { body(front, P.cabB, low, P.roof * .55, -hb, hb, paint); blk(rig, front, P.cabB, P.roof * .55, P.roof - .3, -hb + .1, hb - .1, glass); blk(rig, front + .3, P.cabB, P.roof - .3, P.roof, -hb + .1, hb - .1, paint); }
         else {
-          blk(rig, front, P.cabF, low, P.hood, -hb + .25, hb - .25, paint); // hood
-          blk(rig, P.cabF, P.cabB, low, P.hood + .2, -hb, hb, paint);
+          body(front, P.cabF, low, P.hood, -hb + .25, hb - .25, paint); // hood
+          body(P.cabF, P.cabB, low, P.hood + .2, -hb, hb, paint);
           blk(rig, P.cabF + .25, P.cabB, P.hood + .2, P.roof - .25, -hb + .12, hb - .12, glass);
           blk(rig, P.cabF + .35, P.cabB, P.roof - .25, P.roof, -hb + .12, hb - .12, paint);
         }
@@ -206,8 +222,8 @@
       } else if (P.encl) {
         // SUV or van: one body; the cargo area behind the seats is drawn see-through so the load shows
         const cargoF = g.bedLen > 0 ? g.bedFront : tail - 1;
-        blk(rig, front, P.cabF + .6, low, P.hood, -hb + .2, hb - .2, paint);
-        blk(rig, P.cabF, tail + .2, low, P.floor, -hb, hb, paint);
+        body(front, P.cabF + .6, low, P.hood, -hb + .2, hb - .2, paint);
+        body(P.cabF, tail + .2, low, P.floor, -hb, hb, paint);
         blk(rig, P.cabF + .6, cargoF, P.floor, P.roof * .6, -hb, hb, paint);
         blk(rig, P.cabF + .9, cargoF, P.roof * .6, P.roof - .25, -hb + .12, hb - .12, glass);
         blk(rig, P.cabF + 1.1, cargoF, P.roof - .25, P.roof, -hb + .15, hb - .15, paint);
@@ -215,13 +231,13 @@
         blk(rig, cargoF, tail + .2, P.floor - .02, P.floor, -g.bedW / 2, g.bedW / 2, mat(0x384046), false);
       } else {
         // pickup: hood, cab, then an open bed with wheel wells
-        blk(rig, front, P.cabF, low, P.hood, -hb + .2, hb - .2, paint);
-        blk(rig, P.cabF, P.cabB, low, P.hood + .1, -hb, hb, paint);
+        body(front, P.cabF, low, P.hood, -hb + .2, hb - .2, paint);
+        body(P.cabF, P.cabB, low, P.hood + .1, -hb, hb, paint);
         blk(rig, P.cabF + .3, P.cabB, P.hood + .1, P.roof - .25, -hb + .15, hb - .15, glass);
         blk(rig, P.cabF + .55, P.cabB, P.roof - .25, P.roof, -hb + .15, hb - .15, paint);
         if (g.bedLen > 0) {
           const bw = g.bedW / 2, top = P.floor + P.wall;
-          blk(rig, g.bedFront - .1, tail + .1, low, P.floor, -hb, hb, paint);
+          body(g.bedFront - .1, tail + .1, low, P.floor, -hb, hb, paint);
           blk(rig, g.bedFront, tail, P.floor - .02, P.floor, -bw, bw, mat(0x30373c), false);
           for (const k of [-1, 1]) blk(rig, g.bedFront - .1, tail + .1, P.floor, top, k > 0 ? bw : -hb, k > 0 ? hb : -bw, paint);
           blk(rig, g.bedFront - .15, g.bedFront, P.floor, top, -bw, bw, paint);
@@ -230,7 +246,7 @@
             const a = Math.max(g.bedFront, g.wellX[0]), b = Math.min(tail, g.wellX[1]), d = (g.bedW - g.wellW) / 2;
             for (const k of [-1, 1]) if (b > a) blk(rig, a, b, P.floor, P.floor + 1, k > 0 ? g.wellW / 2 : -bw, k > 0 ? bw : -g.wellW / 2, mat(0x30373c));
           }
-        } else blk(rig, P.cabB, tail + .2, low, P.floor, -hb, hb, paint);
+        } else body(P.cabB, tail + .2, low, P.floor, -hb, hb, paint);
       }
       blk(rig, tail + .1, tail + .3, .9, 1.6, -hb + .1, hb - .1, trim); // rear bumper
       if (g.none) {
