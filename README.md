@@ -103,15 +103,16 @@ picks it up.
 | File | Used for | Notes |
 |---|---|---|
 | `logo-header.png` | Header banner on light backgrounds (light mode, printing); top of the PDF report | Wide logo with the name. About 1000 px wide; navy text, white truck, transparent background. |
-| `logo-header-dark.png` | Header banner in dark mode | Same logo for dark backgrounds: white text and outlines, dark blue-grey truck. |
+| `logo-header-dark.webp` | Header banner in dark mode | Dark-background logo (silver/white lettering, dark truck), transparent. WebP keeps its glow small (about 90 KB). |
 | `logo-mark.png` | Footer and loading screen in light mode; every PDF page footer | Small truck-and-trailer mark with the name. About 480 px wide. |
-| `logo-mark-dark.png` | Footer and loading screen in dark mode | Dark-background version of the mark. |
+| `logo-mark-dark.webp` | Footer and loading screen in dark mode | Dark-background version of the mark, transparent. |
 | `tab-icon.png` | Source for the browser-tab icons (`favicon-32.png`, `favicon-96.png`) | Square, 1024 px. |
 | `app-icon.png` | Source for the home-screen icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) | Square, 1024 px, full-bleed background. |
 
 `python3 tools/brand-icons.py` (needs Pillow) regenerates the icon sizes from `tab-icon.png` and `app-icon.png`;
-`python3 tools/brand-dark.py` makes the two `*-dark.png` logos from the light ones by recolouring them (or supply your
-own dark versions). Any image editor that exports those sizes works too.
+Each logo spot is a `<picture>`: browsers download only the version they show (dark on screens in dark mode, light
+otherwise and when printing); the PDF always uses the light logos. `python3 tools/brand-dark.py` can make stand-in dark
+logos by recolouring the light ones; the current dark logos are supplied artwork. Any image editor that exports those sizes works too.
 
 If a new header or mark file has a different shape, update the `width`/`height` attributes on its `<img>` tags in
 `index.html` (they only reserve space while the image loads). The PDF reads the images from the page, so it follows

@@ -1,5 +1,5 @@
-# Makes the dark-background versions of the logos: logo-header-dark.png and logo-mark-dark.png from logo-header.png and
-# logo-mark.png. Navy text and outlines turn white, the white truck body turns dark blue-grey, yellow stays.
+# Optional: makes stand-in dark-background logos (logo-header-dark.webp, logo-mark-dark.webp) by recolouring
+# logo-header.png and logo-mark.png. Not needed when you supply your own dark versions (the current ones are supplied). Navy text and outlines turn white, the white truck body turns dark blue-grey, yellow stays.
 # Usage: python3 tools/brand-dark.py     (needs Pillow). Skip it if you supply your own *-dark.png files.
 import colorsys
 from pathlib import Path
@@ -24,5 +24,5 @@ for name in ('logo-header', 'logo-mark'):
     im = Image.open(brand / f'{name}.png').convert('RGBA')
     px = im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()
     im.putdata([recolor(p) for p in px])
-    im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(brand / f'{name}-dark.png', optimize=True)
-    print('wrote', brand / f'{name}-dark.png')
+    im.save(brand / f'{name}-dark.webp', quality=88, method=6, alpha_quality=90)
+    print('wrote', brand / f'{name}-dark.webp')

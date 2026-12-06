@@ -21,7 +21,8 @@ tag('src', 'js/plan3d.js');
 tag('src', 'js/tickets.js');
 tag('src', 'js/app.js');
 // brand artwork (img/brand/): replace a file there and re-run this to make browsers fetch the new one
-for (const f of ['logo-header.png', 'logo-header-dark.png', 'logo-mark.png', 'logo-mark-dark.png']) tag('src', 'img/brand/' + f);
+for (const f of ['logo-header.png', 'logo-mark.png']) tag('src', 'img/brand/' + f);
+for (const f of ['logo-header-dark.webp', 'logo-mark-dark.webp']) tag('srcset', 'img/brand/' + f);
 for (const f of ['favicon-32.png', 'favicon-96.png', 'apple-touch-icon.png']) tag('href', 'img/brand/' + f);
 html = html.replace(/(<script src="js\/db\.js\?v=[0-9a-f]+")( data-db-version="[0-9a-f]*")?/, `$1 data-db-version="${hash('data/towplanner.sqlite')}"`);
 fs.writeFileSync(file, html);
