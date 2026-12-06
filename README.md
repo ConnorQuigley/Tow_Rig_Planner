@@ -53,6 +53,8 @@ tools/import-trailers.mjs      Converts data/trailer-library.xlsx into db/seed_t
 tools/build-offline.mjs        Builds the offline file with everything inlined
 tools/stamp.mjs                Adds content-hash version tags to the asset links in index.html
 tools/serve.mjs                Local static server
+img/brand/                     Logos and app icons (see Branding below)
+manifest.webmanifest           Web-app manifest: name and icons for Android / installed-app home screens
 vendor/                        sql.js 1.10.3, jsPDF 2.5.1 and three.js r159 and Tesseract.js 5.1.1 with its English model (with their licenses); three.js and Tesseract load only when first used
 ```
 
@@ -91,3 +93,20 @@ Views `v_trucks` and `v_trailers` join in category labels and derived values. Tr
 Vehicle and trailer figures come from manufacturer towing guides, published spec sheets and class-typical values; each entry is labeled with its source, and estimated fields are marked in the app and in the spreadsheet. Rental prices are estimates. State laws change, so confirm anything critical with the state.
 
 This is a planning aid, not a certification. Always check the door-jamb and VIN-plate ratings on your own truck and trailer, and weigh the loaded rig at a scale before a heavy trip.
+
+## Branding
+
+All artwork lives in `img/brand/`. To change a logo, replace the file with one of the **same name** (PNG, transparent
+background), then run `npm run stamp && npm run build:offline` so browsers fetch the new file and the offline file
+picks it up.
+
+| File | Used for | Notes |
+|---|---|---|
+| `logo-header.png` | Header banner in the app; top of the PDF report | Wide logo with the name. About 1000 px wide; navy on transparent (a light plate is added in dark mode). |
+| `logo-mark.png` | Footer, loading screen, every PDF page footer | Small truck-and-trailer mark with the name. About 480 px wide. |
+| `app-icon.png` | Source for the app icons | Square, 1024 px, full-bleed background. |
+| `favicon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Browser tab, Android / installed app, iPhone and iPad home screen | Generated from `app-icon.png` by `python3 tools/brand-icons.py` (needs Pillow), or export those sizes from any image editor. |
+
+If a new header or mark file has a different shape, update the `width`/`height` attributes on its `<img>` tags in
+`index.html` (they only reserve space while the image loads). The PDF reads the images from the page, so it follows
+automatically.

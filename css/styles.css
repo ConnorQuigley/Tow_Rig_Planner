@@ -268,3 +268,12 @@ a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
 .p3-lv{position:absolute;top:10px;left:10px;margin:0;padding:4px 10px;border-radius:999px;background:rgba(16,19,21,.78);color:#eef0f1;font-size:13px;font-weight:600;pointer-events:none}
 .p3-lv[hidden]{display:none}.p3-lv.ok{color:#5fe0a0}.p3-lv.warn{color:#ffc04d}.p3-lv.bad{color:#ff7b6b}
 .road .p3-btns button[data-p3x][aria-pressed="true"]{border-color:var(--yel);color:var(--yel)}
+/* brand: header logo, footer and loading-screen marks (img/brand/). The artwork is navy on transparent, so in dark
+   mode it sits on a light plate. */
+h1.brand{margin:0 0 10px;line-height:0}
+.brand-logo{display:block;width:min(100%,440px);height:auto}
+.foot-brand img{display:block;width:150px;height:auto}
+.boot-logo{display:block;width:180px;height:auto;margin:0 auto 14px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .brand-logo,:root:not([data-theme=light]) .foot-brand img,:root:not([data-theme=light]) .boot-logo{background:#f4f6f7;border-radius:12px;padding:8px 12px;box-sizing:border-box}}
+:root[data-theme=dark] .brand-logo,:root[data-theme=dark] .foot-brand img,:root[data-theme=dark] .boot-logo{background:#f4f6f7;border-radius:12px;padding:8px 12px;box-sizing:border-box}
+@media print{.brand-logo{width:320px;background:none!important;padding:0!important}}
