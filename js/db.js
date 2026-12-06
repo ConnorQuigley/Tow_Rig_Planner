@@ -440,14 +440,25 @@
     });
 
     L.TCATS = Object.fromEntries(rows(ref, 'SELECT code, label FROM trailer_categories ORDER BY sort_order').map((c) => [c.code, c.label]));
-    const trEst = {};
-    for (const e of rows(ref, 'SELECT trailer_id, field FROM trailer_estimated_fields')) (trEst[e.trailer_id] = trEst[e.trailer_id] || []).push(e.field);
-    L.TR = rows(ref, 'SELECT * FROM trailers ORDER BY sort_order').map((r) => ({
-      id: r.id, cat: r.category, name: r.name, type: r.hitch, len: r.length_ft, wid: r.width_ft, axles: r.axles,
-      axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, brakes: r.brakes, src: r.source, tng: r.tongue_ft,
-      axp: r.axle_pos_ft, ep: r.empty_tongue_pct, dh: r.deck_h_in || 0, ih: r.interior_h_in || 0,
-      ...(r.brand ? { brand: r.brand, model: r.model, url: r.source_url, basis: r.data_basis, checked: r.checked } : {}), ...(trEst[r.id] ? { est: trEst[r.id] } : {}),
-    }));
+    // Library trailers imported from data/trailer-library.xlsx carry their source page and estimated fields.
+    // Both tables are optional so an older cached database still loads.
+    const has = new Set(rows(ref, "SELECT name FROM sqlite_master WHERE type='table'").map((t) => t.name));
+    const TKEY = { length_ft: 'len', width_ft: 'wid', axles: 'axles', axle_capacity_lb: 'axcap', dry_lb: 'dry', gvwr_lb: 'gvwr',
+      brakes: 'brakes', tongue_ft: 'tng', axle_pos_ft: 'axp', empty_tongue_pct: 'ep', deck_h_in: 'dh', interior_h_in: 'ih' };
+    const trEst = {}, trRef = {};
+    if (has.has('trailer_estimated_fields')) for (const e of rows(ref, 'SELECT trailer_id, field FROM trailer_estimated_fields')) (trEst[e.trailer_id] = trEst[e.trailer_id] || []).push(TKEY[e.field] || e.field);
+    if (has.has('trailer_details')) for (const d of rows(ref, 'SELECT * FROM trailer_details')) trRef[d.trailer_id] = d;
+    L.TR = rows(ref, 'SELECT * FROM trailers ORDER BY sort_order').map((r) => {
+      const o = {
+        id: r.id, cat: r.category, name: r.name, type: r.hitch, len: r.length_ft, wid: r.width_ft, axles: r.axles,
+        axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, brakes: r.brakes, src: r.source, tng: r.tongue_ft,
+        axp: r.axle_pos_ft, ep: r.empty_tongue_pct, dh: r.deck_h_in || 0, ih: r.interior_h_in || 0,
+      };
+      if (trEst[r.id]) o.est = trEst[r.id];
+      const d = trRef[r.id];
+      if (d) { o.brand = d.brand; o.url = d.source_url; o.basis = d.data_basis; o.checked = d.checked; }
+      return o;
+    });
 
     L.ITEMS = rows(ref, 'SELECT name, weight_lb, length_ft, width_ft FROM cargo_items ORDER BY sort_order').map((x) => [x.name, x.weight_lb, x.length_ft, x.width_ft]);
     L.MATS = rows(ref, 'SELECT * FROM bulk_materials ORDER BY sort_order').map((m) => [m.name, m.dry_lb_per_yd3, m.typical_lb_per_yd3, m.wet_lb_per_yd3]);

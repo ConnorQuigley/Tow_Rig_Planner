@@ -92,21 +92,26 @@ CREATE TABLE trailers (
   empty_tongue_pct REAL NOT NULL,   -- empty trailer weight carried on the tongue, %
   deck_h_in   REAL NOT NULL DEFAULT 0,  -- deck / floor above the ground
   interior_h_in REAL NOT NULL DEFAULT 0, -- enclosed interior height, or side height of an open trailer; 0 = flat deck
-  brand       TEXT,                 -- maker, for searching and the source line
-  model       TEXT,
-  source_url  TEXT,                 -- the page the figures came from
-  data_basis  TEXT,                 -- how the figures were obtained (spec table, range, dealer listing...)
-  notes       TEXT,
-  checked     TEXT,                 -- date the source was checked
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
 );
 CREATE INDEX trailers_category ON trailers(category);
 
--- Which figures on a trailer are estimates rather than the maker's published spec.
+-- Where each library trailer's figures came from (rows imported from data/trailer-library.xlsx).
+CREATE TABLE trailer_details (
+  trailer_id   TEXT PRIMARY KEY REFERENCES trailers(id) ON DELETE CASCADE,
+  brand        TEXT NOT NULL,
+  model        TEXT NOT NULL,
+  data_basis   TEXT NOT NULL,       -- how the numbers were obtained
+  source_url   TEXT NOT NULL,
+  notes        TEXT NOT NULL DEFAULT '',
+  checked      TEXT NOT NULL        -- date the source page was read (YYYY-MM-DD)
+);
+
+-- Which figures on a trailer are estimates rather than published specs.
 CREATE TABLE trailer_estimated_fields (
   trailer_id TEXT NOT NULL REFERENCES trailers(id) ON DELETE CASCADE,
-  field      TEXT NOT NULL CHECK (field IN ('len','wid','axles','axcap','dry','gvwr','brakes','tng','axp','ep','dh','ih')),
+  field      TEXT NOT NULL CHECK (field IN ('length_ft','width_ft','axles','axle_capacity_lb','dry_lb','gvwr_lb','brakes','tongue_ft','axle_pos_ft','empty_tongue_pct','deck_h_in','interior_h_in')),
   PRIMARY KEY (trailer_id, field)
 );
 
