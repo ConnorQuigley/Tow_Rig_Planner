@@ -18,7 +18,7 @@ On a phone, open the hosted link in Safari or Chrome. File previewers (iPhone Fi
 
 ## Features
 
-- **Truck and trailer database**: 231 tow vehicles (compact crossovers to Class 7 commercial, 1990 on, tagged by GVWR class) and 63 trailers (utility, dump, enclosed, car hauler, travel trailers, horse and stock, boat, fifth wheel, gooseneck). Custom numbers for anything not listed.
+- **Truck and trailer database**: 231 tow vehicles (compact crossovers to Class 7 commercial, 1990 on, tagged by GVWR class) and about 1,000 trailers: 63 typical and rental trailers plus 941 real models from 18 makers (Big Tex, PJ, Load Trail, Diamond C, Carry-On, KZ, Grand Design, Jayco, Forest River, Featherlite, EZ Loader, MasterCraft and others), each linked to the maker page its figures came from. Custom numbers for anything not listed.
 - **Interactive load plan**: drag items on the trailer, in the bed or in the cab. Live tongue weight, steer and drive axle loads, trailer axles, GVWR, payload, GCWR and hitch rating, each with an explanation. Auto-balance, un-overlap and exact X/Y placement callouts.
 - **Bulk materials**: convert cubic yards of loam, stone, mulch, sand and more to weight (dry, typical, wet) and see how many yards the rig can carry.
 - **Finders**: suggest the truck or the trailer that best fits the load.
@@ -39,10 +39,13 @@ js/app.js                      Planner logic (calculations, load plan, rigging, 
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
 db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
+db/seed_trailers.sql           Trailer library (generated from data/trailer-library.xlsx; don't edit by hand)
+data/trailer-library.xlsx      Trailer library workbook: edit this to add or fix real trailer models
 data/towplanner.sqlite         Built reference database (generated from db/, committed for hosting)
 data/tow-rig-planner-database.xlsx  Spreadsheet read-out of the library (not used by the app)
 offline/tow-rig-planner-offline.html  Single-file offline build (generated)
 tools/build-db.mjs             Builds data/towplanner.sqlite and checks foreign keys and sanity rules
+tools/import-trailers.mjs      Converts data/trailer-library.xlsx into db/seed_trailers.sql (no npm dependencies)
 tools/build-offline.mjs        Builds the offline file with everything inlined
 tools/stamp.mjs                Adds content-hash version tags to the asset links in index.html
 tools/serve.mjs                Local static server
@@ -56,7 +59,8 @@ vendor/                        sql.js 1.10.3 and jsPDF 2.5.1 (with their license
 | Table | Holds |
 |---|---|
 | `vehicle_categories`, `trucks`, `truck_estimated_fields` | 231 tow vehicles; which figures are estimates |
-| `trailer_categories`, `trailers` | 63 trailers |
+| `trailer_categories`, `trailers` | About 1,000 trailers (63 hand-written, the rest from the trailer library) |
+| `trailer_details`, `trailer_estimated_fields` | Brand, model, source page and date checked for library trailers; which of their figures are estimates |
 | `cargo_items`, `bulk_materials` | Cargo presets and loose-material densities |
 | `states`, `state_borders`, `cities` | Brake thresholds, speed notes, statutes, routing graph |
 | `rental_providers`, `rental_vehicles`, `rental_trailers` | Rental fleets, linked to the truck and trailer libraries |
@@ -69,6 +73,10 @@ Views `v_trucks` and `v_trailers` join in category labels and derived values. Tr
 **User database** (created on each device, saved in IndexedDB): `plans`, `plan_items`, `checklist_ticks` and `saved_trailers`. Its schema and migrations are in `js/db.js`. The footer has **Back up my data** (downloads a `.sqlite` file) and **Restore from backup**. Data saved by the earlier version of the app (browser local storage) is imported automatically the first time.
 
 ### Changing the data
+
+**Trailer library.** Real trailer models live in `data/trailer-library.xlsx`, sheet *Trailers*. Its first 16 columns are the `trailers` table's columns; `brand`, `model`, `estimated_fields`, `data_basis`, `source_url`, `notes` and `checked` go into `trailer_details` and `trailer_estimated_fields`. Yellow cells are estimates. After editing the workbook (Excel, Numbers or LibreOffice all work), run `npm run import:trailers && npm run build`. The importer checks every row (allowed values, numbers, dry weight below GVWR, ids unique and not clashing with `db/seed.sql`) and stops with row numbers if anything is wrong.
+
+**Everything else:**
 
 1. Edit `db/seed.sql`, `db/seed_dimensions.sql` (or `db/schema.sql`).
 2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks), stamps version tags on the CSS, JS and database links in `index.html` so browsers don't mix new and cached files, and rebuilds the offline file. After editing only `css/` or `js/`, run `npm run stamp && npm run build:offline`.

@@ -1,4 +1,4 @@
-// Builds data/towplanner.sqlite from db/schema.sql + db/seed.sql + db/seed_dimensions.sql.
+// Builds data/towplanner.sqlite from db/schema.sql + db/seed.sql + db/seed_dimensions.sql + db/seed_trailers.sql.
 // Usage: node tools/build-db.mjs   (Node 22.5+, uses the built-in node:sqlite module)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +14,9 @@ const db = new DatabaseSync(tmp);
 db.exec(fs.readFileSync(path.join(root, 'db', 'schema.sql'), 'utf8'));
 db.exec(fs.readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8'));
 db.exec(fs.readFileSync(path.join(root, 'db', 'seed_dimensions.sql'), 'utf8'));
+// Trailer library generated from data/trailer-library.xlsx by tools/import-trailers.mjs
+const lib = path.join(root, 'db', 'seed_trailers.sql');
+if (fs.existsSync(lib)) db.exec(fs.readFileSync(lib, 'utf8'));
 
 // Integrity checks: foreign keys and basic sanity rules.
 const fk = db.prepare('PRAGMA foreign_key_check').all();
@@ -23,6 +26,8 @@ const checks = [
   ['trucks with curb above GVWR', 'SELECT id FROM trucks WHERE curb_lb >= gvwr_lb'],
   ['trucks without cargo widths', 'SELECT id FROM trucks WHERE bed_width_in <= 0 OR wheelwell_in <= 0 OR wheelwell_in > bed_width_in OR body_width_in <= 0'],
   ['trailers with dry weight above GVWR', 'SELECT id FROM trailers WHERE dry_lb >= gvwr_lb'],
+  ['trailers with axle position outside the box', 'SELECT id FROM trailers WHERE axle_pos_ft <= 0 OR axle_pos_ft >= length_ft'],
+  ['library trailers without a source', 'SELECT id FROM trailers WHERE id NOT IN (SELECT trailer_id FROM trailer_details) AND source IN (\'maker\', \'spec\') AND sort_order >= 100'],
   ['one-way borders', `SELECT a.state_code || '-' || a.neighbor_code AS id FROM state_borders a
     LEFT JOIN state_borders b ON b.state_code = a.neighbor_code AND b.neighbor_code = a.state_code
     WHERE b.state_code IS NULL`],

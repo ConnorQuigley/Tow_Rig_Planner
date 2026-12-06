@@ -11,6 +11,7 @@
     "start": "node tools/serve.mjs",
     "build:db": "node --no-warnings tools/build-db.mjs",
     "build:offline": "node tools/build-offline.mjs",
+    "import:trailers": "node tools/import-trailers.mjs",
     "build": "npm run build:db && npm run stamp && npm run build:offline",
     "stamp": "node tools/stamp.mjs"
   }
