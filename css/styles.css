@@ -264,3 +264,7 @@ a.btn.pri{background:var(--yel);color:#1a1a1a;border-color:var(--yel)}
 .lv-t{margin:4px 0;font-size:13.5px;line-height:1.4}
 .lv-h .ok,.lv-t.ok{color:#0e7a4f}.lv-h .warn,.lv-t.warn{color:#a65600}.lv-h .bad,.lv-t.bad{color:#c3322a}
 .hitch-rec{display:flex;align-items:end}.hitch-rec button{min-height:44px;font-size:14px}
+/* 3D view: trailer pitch readout */
+.p3-lv{position:absolute;top:10px;left:10px;margin:0;padding:4px 10px;border-radius:999px;background:rgba(16,19,21,.78);color:#eef0f1;font-size:13px;font-weight:600;pointer-events:none}
+.p3-lv[hidden]{display:none}.p3-lv.ok{color:#5fe0a0}.p3-lv.warn{color:#ffc04d}.p3-lv.bad{color:#ff7b6b}
+.road .p3-btns button[data-p3x][aria-pressed="true"]{border-color:var(--yel);color:var(--yel)}

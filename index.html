@@ -9,7 +9,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=43933bce52">
+<link rel="stylesheet" href="css/styles.css?v=ca178857cd">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -77,8 +77,8 @@
 <div>
 <div class="viewsw" role="group" aria-label="Plan view"><button type="button" id="v2d" aria-pressed="true">2D plan</button><button type="button" id="v3d" aria-pressed="false">3D view</button></div>
 <div class="plan-wrap" id="planWrap"><svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg></div>
-<div id="plan3d" class="p3" hidden><div class="p3-stage"><p class="p3-msg" role="status" hidden></p></div>
-<div class="p3-bar"><div class="p3-btns" role="group" aria-label="Camera"><button type="button" data-p3="iso" aria-pressed="true">3/4</button><button type="button" data-p3="top" aria-pressed="false">Top</button><button type="button" data-p3="side" aria-pressed="false">Side</button><button type="button" data-p3="rear" aria-pressed="false">Rear</button><button type="button" data-p3z="in" aria-label="Zoom in">+</button><button type="button" data-p3z="out" aria-label="Zoom out">−</button></div>
+<div id="plan3d" class="p3" hidden><div class="p3-stage"><p class="p3-msg" role="status" hidden></p><p class="p3-lv" aria-live="polite" hidden></p></div>
+<div class="p3-bar"><div class="p3-btns" role="group" aria-label="Camera"><button type="button" data-p3="iso" aria-pressed="true">3/4</button><button type="button" data-p3="top" aria-pressed="false">Top</button><button type="button" data-p3="side" aria-pressed="false">Side</button><button type="button" data-p3="rear" aria-pressed="false">Rear</button><button type="button" data-p3z="in" aria-label="Zoom in">+</button><button type="button" data-p3z="out" aria-label="Zoom out">−</button><button type="button" data-p3x aria-pressed="false">Exaggerate tilt ×5</button></div>
 <p class="hint">Drag an item to move it between the trailer, bed and staging area. Drag empty space to turn the view, right-drag or Shift-drag (two fingers on a phone) to pan, scroll or pinch to zoom. Set an item's height in its details below.</p></div></div>
 <div class="tools">
 <label>Add cargo<select id="addSel"></select></label>
@@ -268,7 +268,7 @@
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/sql.js/sql-wasm.js"></script>
 <script src="js/db.js?v=a5c383a802" data-db-version="e7b2fec38e"></script>
-<script src="js/plan3d.js?v=e35fb1b567"></script>
+<script src="js/plan3d.js?v=c87cff857b"></script>
 <script src="js/tickets.js?v=aedb737a85"></script>
 <script src="js/app.js?v=fe6cdfb46f"></script>
 </body>
