@@ -60,7 +60,7 @@
     let T, renderer, scene, camera, sun, rig, itemsG, band, raycaster, rigKey = '', ready = false, frame = 0, err = null;
     const meshes = new Map(); // item id -> group
     const view = { tx: 0, ty: 2, tz: 0, r: 40, th: .62, ph: 1.02 };
-    let spec = null, tspec = null;
+    let spec = null, tspec = null, pivot = null, trlItems = null, exag = 1;
 
     function init() {
       T = window.THREE;
@@ -172,7 +172,7 @@
     // ---------- the rig ----------
     function buildRig(c) {
       const { S } = api.state(), t = S.truck, r = S.trailer, g = c.g;
-      dispose(rig); rig.clear(); band = null;
+      dispose(rig); rig.clear(); band = null; pivot = null; trlItems = null;
       spec = truckSpec(t, g, api);
       const P = spec, paint = mat(0xe6eaed, { rough: .45, metal: .15 }), trim = mat(0x3a4247, { rough: .7 }), glass = mat(0x24343e, { rough: .15, metal: .4 });
       const hb = P.hb, wz = hb - .45, ww = t.drw ? .75 : .85, low = P.wr * .75;
@@ -239,44 +239,48 @@
       }
       // ---------- trailer ----------
       tspec = trailerSpec(r, g, api);
-      const D = tspec.deck, tw = g.tw / 2, steel = mat(0x5b656c, { metal: .4, rough: .5 });
+      // the trailer body pivots about its axle centre (wheels stay on the road) so it can show the pitch from the level calc
+      pivot = new T.Group(); pivot.position.set(g.axleX, tspec.wr, 0); rig.add(pivot);
+      const tgIn = new T.Group(); tgIn.position.set(-g.axleX, -tspec.wr, 0); pivot.add(tgIn);
+      trlItems = new T.Group(); tgIn.add(trlItems);
+      const tg = tgIn, D = tspec.deck, tw = g.tw / 2, steel = mat(0x5b656c, { metal: .4, rough: .5 });
       const deckM = r.cat === 'util' || r.cat === 'car' || r.cat === 'gn' ? mat(0x8a7356, { rough: .85 }) : mat(0x6d757b, { rough: .7 });
-      blk(rig, g.boxFront, g.boxEnd, D - .25, D, -tw, tw, deckM);
-      blk(rig, g.boxFront, g.boxEnd, D - .55, D - .25, -tw + .3, -tw + .65, steel); blk(rig, g.boxFront, g.boxEnd, D - .55, D - .25, tw - .65, tw - .3, steel);
+      blk(tg, g.boxFront, g.boxEnd, D - .25, D, -tw, tw, deckM);
+      blk(tg, g.boxFront, g.boxEnd, D - .55, D - .25, -tw + .3, -tw + .65, steel); blk(tg, g.boxFront, g.boxEnd, D - .55, D - .25, tw - .65, tw - .3, steel);
       const ax = []; for (let i = 0; i < r.axles; i++) ax.push(g.axleX + (i - (r.axles - 1) / 2) * 2.9);
       const twz = tw >= 3.9 ? tw - .45 : tw + .4;
       for (const a of ax) { wheel(rig, a, -twz, tspec.wr, .7); wheel(rig, a, twz, tspec.wr, .7); }
-      if (tw < 3.9 && ax.length) for (const k of [-1, 1]) blk(rig, ax[0] - tspec.wr - .3, ax[ax.length - 1] + tspec.wr + .3, Math.max(D, tspec.wr * 2 + .15), Math.max(D, tspec.wr * 2 + .15) + .08, k * tw + (k > 0 ? 0 : -.85), k * tw + (k > 0 ? .85 : 0), steel); // fenders
+      if (tw < 3.9 && ax.length) for (const k of [-1, 1]) blk(tg, ax[0] - tspec.wr - .3, ax[ax.length - 1] + tspec.wr + .3, Math.max(D, tspec.wr * 2 + .15), Math.max(D, tspec.wr * 2 + .15) + .08, k * tw + (k > 0 ? 0 : -.85), k * tw + (k > 0 ? .85 : 0), steel); // fenders
       if (r.type === 'bp') {
         // A-frame tongue to the coupler on the ball
         const y = tspec.ball, len = g.boxFront - g.hitchX;
         for (const k of [-1, 1]) {
           const dz = k * (tw - .5), L = Math.hypot(len, dz), m = new T.Mesh(new T.BoxGeometry(L, .3, .25), steel);
-          m.position.set(g.hitchX + len / 2, y, dz / 2); m.rotation.y = -Math.atan2(dz, len); m.castShadow = true; rig.add(m);
+          m.position.set(g.hitchX + len / 2, y, dz / 2); m.rotation.y = -Math.atan2(dz, len); m.castShadow = true; tg.add(m);
         }
-        blk(rig, g.hitchX - .35, g.hitchX + .5, y - .1, y + .3, -.25, .25, steel);
-        blk(rig, tail + .2, g.hitchX, y - .35, y - .1, -.15, .15, mat(0x9aa4ab, { metal: .5 })); // receiver and ball mount
-        if (g.boxFront - g.hitchX > 1.6) blk(rig, g.hitchX + 1.2, g.hitchX + 1.45, .2, y, -.12, .12, steel); // jack
+        blk(tg, g.hitchX - .35, g.hitchX + .5, y - .1, y + .3, -.25, .25, steel);
+        blk(rig, tail + .2, g.hitchX, y - .35, y - .1, -.15, .15, mat(0x9aa4ab, { metal: .5 })); // receiver and ball mount (truck side)
+        if (g.boxFront - g.hitchX > 1.6) blk(tg, g.hitchX + 1.2, g.hitchX + 1.45, .2, y, -.12, .12, steel); // jack
       } else {
         // gooseneck / fifth wheel: neck over the truck bed
         const neckY = Math.max((spec.floor || 3) + 2.1, 4.6), nz = r.type === 'gn' && tspec.env !== 'enc' ? 1.4 : tw;
-        blk(rig, g.hitchX - .6, g.boxFront, neckY - .5, neckY, -nz, nz, r.type === 'gn' && tspec.env !== 'enc' ? steel : deckM);
-        blk(rig, g.boxFront - .3, g.boxFront, D, neckY, -nz, nz, steel);
-        blk(rig, g.hitchX - .3, g.hitchX + .3, (spec.floor || 3) + .3, neckY - .5, -.3, .3, steel); // pin box
-        if (tspec.env === 'enc') glassBox(rig, g.hitchX - .6, g.boxFront, neckY, Math.max(neckY + 3.5, D + tspec.wallH), -tw, tw, 0xe6eaed, .16);
+        blk(tg, g.hitchX - .6, g.boxFront, neckY - .5, neckY, -nz, nz, r.type === 'gn' && tspec.env !== 'enc' ? steel : deckM);
+        blk(tg, g.boxFront - .3, g.boxFront, D, neckY, -nz, nz, steel);
+        blk(tg, g.hitchX - .3, g.hitchX + .3, (spec.floor || 3) + .3, neckY - .5, -.3, .3, steel); // pin box
+        if (tspec.env === 'enc') glassBox(tg, g.hitchX - .6, g.boxFront, neckY, Math.max(neckY + 3.5, D + tspec.wallH), -tw, tw, 0xe6eaed, .16);
       }
-      if (tspec.env === 'enc') glassBox(rig, g.boxFront, g.boxEnd, D, D + tspec.wallH, -tw, tw, 0xe6eaed, .15);
+      if (tspec.env === 'enc') glassBox(tg, g.boxFront, g.boxEnd, D, D + tspec.wallH, -tw, tw, 0xe6eaed, .15);
       else if (tspec.wallH > 0) {
         const wm = mat(0x7b858c, { op: .7 }), h = D + tspec.wallH;
-        for (const k of [-1, 1]) blk(rig, g.boxFront, g.boxEnd, D, h, k * tw - .06, k * tw + .06, wm);
-        blk(rig, g.boxFront, g.boxFront + .12, D, h, -tw, tw, wm);
-        if (/dump/i.test(r.name)) blk(rig, g.boxEnd - .12, g.boxEnd, D, h, -tw, tw, wm);
+        for (const k of [-1, 1]) blk(tg, g.boxFront, g.boxEnd, D, h, k * tw - .06, k * tw + .06, wm);
+        blk(tg, g.boxFront, g.boxFront + .12, D, h, -tw, tw, wm);
+        if (/dump/i.test(r.name)) blk(tg, g.boxEnd - .12, g.boxEnd, D, h, -tw, tw, wm);
       } else if (r.cat === 'car' || r.cat === 'util') {
-        blk(rig, g.boxEnd, g.boxEnd + .15, D, D + (r.cat === 'util' ? 3.2 : .6), -tw + .2, tw - .2, mat(0x7b858c, { op: .6 })); // gate / ramp stub
+        blk(tg, g.boxEnd, g.boxEnd + .15, D, D + (r.cat === 'util' ? 3.2 : .6), -tw + .2, tw - .2, mat(0x7b858c, { op: .6 })); // gate / ramp stub
       }
       // target CG band and axle line on the deck
-      band = new T.Group(); rig.add(band);
-      for (const a of ax) blk(rig, a - .04, a + .04, D + .005, D + .015, -tw, tw, new T.MeshBasicMaterial({ color: 0x9aa4ab }), false);
+      band = new T.Group(); tg.add(band);
+      for (const a of ax) blk(tg, a - .04, a + .04, D + .005, D + .015, -tw, tw, new T.MeshBasicMaterial({ color: 0x9aa4ab }), false);
       staging(g);
     }
     function staging(g) {
@@ -331,14 +335,15 @@
         seen.add(it.id);
         let o = meshes.get(it.id);
         const key = [it.name, it.w, it.L, it.W, api.itemH(it), it.zone, !!it.pile].join('|');
-        if (o && o.userData.key !== key) { itemsG.remove(o); dispose(o); o = null; }
-        if (!o) { o = itemMesh(it); meshes.set(it.id, o); itemsG.add(o); }
+        if (o && o.userData.key !== key) { o.removeFromParent(); dispose(o); o = null; }
+        if (!o) { o = itemMesh(it); meshes.set(it.id, o); }
+        const home = it.zone === 'trailer' && trlItems ? trlItems : itemsG; if (o.parent !== home) home.add(o);
         o.position.set(api.absX(it, g), baseY(it, g), it.y);
         const on = it.id === sel, em = o.userData.body.material;
         em.emissive.setHex(on ? 0x6b5200 : 0x000000);
         o.userData.edge.material.color.setHex(on ? 0xffffff : 0x1a1a1a); o.userData.edge.material.opacity = on ? 1 : .45;
       }
-      for (const [id, o] of meshes) if (!seen.has(id)) { itemsG.remove(o); dispose(o); meshes.delete(id); }
+      for (const [id, o] of meshes) if (!seen.has(id)) { o.removeFromParent(); dispose(o); meshes.delete(id); }
     }
 
     // ---------- camera presets ----------
@@ -439,10 +444,16 @@
       const key = JSON.stringify([t.cat, t.name, t.model, t.wb, t.oh, t.bed, t.bedw, t.wellw, t.bodyw, t.cabb, t.coe, t.box, t.drw, t.ht, t.floorh, t.cargoh, r.dh, r.ih, r.id, r.name, r.type, r.cat, r.len, r.wid, r.tng, r.axp, r.axles, r.axcap, g.x0, g.x1, g.y0, g.y1, api.env('trailer'), api.env('bed')]);
       if (key !== rigKey) {
         const first = !rigKey; rigKey = key; buildRig(c);
-        for (const [, o] of meshes) { itemsG.remove(o); dispose(o); } meshes.clear();
+        for (const [, o] of meshes) { o.removeFromParent(); dispose(o); } meshes.clear();
         if (first) { frameRig(g); [view.th, view.ph] = PRE.iso; } else frameRig(g, true);
       }
-      updBand(c); syncItems(g); req();
+      updBand(c); syncItems(g); tilt(c); req();
+    }
+    // trailer pitch from the leveling calc (nose up = front up); optionally exaggerated so a degree or two is visible
+    function tilt(c) {
+      const lv = c.level, deg = lv ? lv.deg : 0, hud = host.querySelector('.p3-lv');
+      if (pivot) pivot.rotation.z = -deg * exag * Math.PI / 180;
+      if (hud) { hud.hidden = !lv; if (lv) { hud.textContent = `Trailer ${Math.abs(deg) < .05 ? 'level' : (deg > 0 ? 'nose up ' : 'nose down ') + Math.abs(deg).toFixed(1) + '°'}${exag > 1 ? ` (shown ×${exag})` : ''}`; hud.className = 'p3-lv ' + ({ ok: 'ok', near: 'warn', off: 'bad' })[lv.band]; } }
     }
     async function show() {
       host.hidden = false;
@@ -457,6 +468,7 @@
     host.addEventListener('click', (e) => {
       const b = e.target.closest('[data-p3]'); if (b && ready) preset(b.dataset.p3);
       const z = e.target.closest('[data-p3z]'); if (z && ready) zoom(z.dataset.p3z === 'in' ? .8 : 1.25);
+      const x = e.target.closest('[data-p3x]'); if (x && ready) { exag = exag > 1 ? 1 : 5; x.setAttribute('aria-pressed', exag > 1); update(); }
     });
     return { show, update, hide() { host.hidden = true; }, get ready() { return ready; } };
   };

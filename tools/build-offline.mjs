@@ -17,8 +17,9 @@ const swap = (tag, replacement) => {
 };
 
 swap('<link rel="stylesheet" href="css/styles.css">', `<style>\n${read('css/styles.css')}</style>`);
-swap('<link rel="icon" href="img/icon.svg" type="image/svg+xml">',
-  `<link rel="icon" href="data:image/svg+xml;base64,${read('img/icon.svg', null).toString('base64')}">`);
+// brand artwork inlined; the web-app manifest needs a web address, so it's left out here
+html = html.replace(/(src|srcset|href)="(img\/brand\/[a-z0-9-]+\.(png|webp))"/g, (_, a, p, ext) => `${a}="data:image/${ext};base64,${read(p, null).toString('base64')}"`);
+swap('<link rel="manifest" href="manifest.webmanifest">\n', '');
 swap('<script src="vendor/jspdf/jspdf.umd.min.js"></script>', inlineScript(read('vendor/jspdf/jspdf.umd.min.js')));
 swap('<script src="vendor/sql.js/sql-wasm.js"></script>',
   inlineScript(`window.TOWDB_EMBED={wasm:"${read('vendor/sql.js/sql-wasm.wasm', null).toString('base64')}",db:"${read('data/towplanner.sqlite', null).toString('base64')}"};`) +

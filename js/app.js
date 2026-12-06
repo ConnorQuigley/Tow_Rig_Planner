@@ -867,6 +867,10 @@ async function planPng(c){const g=c.g,vb=vbox(g,false),W=1600,H=Math.round(W*vb[
  const sv=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.join(' ')}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#ffffff"/>${inner}</svg>`;
  const url=URL.createObjectURL(new Blob([sv],{type:'image/svg+xml'}));
  try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});const cv=document.createElement('canvas');cv.width=W;cv.height=H;cv.getContext('2d').drawImage(img,0,0);return{data:cv.toDataURL('image/jpeg',.86),w:W,h:H}}catch(e){return null}finally{URL.revokeObjectURL(url)}}
+// brand artwork for the PDF (white paper: the light logos): the <img> tags' own src, whatever the screen shows
+// (img/brand/, or the offline file's inlined copies)
+async function brandImg(sel){const el=document.querySelector(sel);if(!el||!el.getAttribute('src'))return null;
+ try{const im=new Image();im.src=new URL(el.getAttribute('src'),document.baseURI).href;await im.decode();const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);return{data:cv.toDataURL('image/png'),w:im.naturalWidth,h:im.naturalHeight}}catch(e){return null}}
 async function buildPdf(){
  const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),PW=612,PH=792,M=42,CW=PW-2*M;let y=M;
  const c=compute(),t=c.t,r=c.r,L=checks(c),st=stamp(),mt=S.meta;
@@ -879,7 +883,9 @@ async function buildPdf(){
    row.forEach((v,i)=>{const col=Array.isArray(v)?v:null;font(9.5,false,col?col[1]:undefined);doc.text(cells[i],widths[i]<0?x+Math.abs(widths[i])-2:x+2,y,{align:widths[i]<0?'right':'left'});x+=Math.abs(widths[i])});y+=h;doc.setDrawColor(230);doc.line(M,y-9,M+CW,y-9)}y+=4};
  // title block
  doc.setFillColor(243,244,245);doc.rect(0,0,PW,92,'F');doc.setFillColor(255,200,30);doc.rect(0,92,PW,3,'F');
- font(22,true);doc.text('Tow rig weight and load report',M,44);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
+ font(22,true);doc.text('Tow rig weight and load report',M,44);
+ {const lg=await brandImg('.brand-logo');if(lg){const room=PW-M-(M+doc.getTextWidth('Tow rig weight and load report')+18),w=Math.min(190,room,lg.w),h=w*lg.h/lg.w;if(w>60)doc.addImage(lg.data,'PNG',PW-M-w,(92-h)/2,w,h)}}
+ font(22,true);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
  y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(c.none?`No trailer · Truck ${fmt(c.truck)} lb · Payload left ${fmt(c.payCap-c.pay)} lb`:`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
  const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
  if(lastStates)metaRows.push(['Planned route',`${lastStates.a.label} to ${lastStates.b.label}${lastStates.v?' via '+lastStates.v.label:''} (~${fmt(lastStates.mi)} mi)`]);
@@ -944,7 +950,7 @@ async function buildPdf(){
    font(9.5,true);doc.text(`${res.d} of ${res.n} ${tally} at time of report.`,M,y);y+=40;
    doc.setDrawColor(120);doc.setLineWidth(.6);doc.line(M,y,M+230,y);doc.line(M+280,y,M+CW,y);font(8.5,false,[93,101,107]);doc.text('Inspected by (signature)',M,y+11);doc.text('Date and time',M+280,y+11)})}
  // footer on every page
- const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);font(7.5,false,[120,126,131]);doc.text(A(`${st.id} · Calculated estimates from entered and published ratings; confirm with door-jamb labels, trailer VIN plate and a scale. State rules summarized from published compilations; verify with each state.`),M,PH-26,{maxWidth:CW-60});doc.text(`Page ${i} of ${pages}`,PW-M,PH-26,{align:'right'})}
+ const pages=doc.getNumberOfPages(),mk=await brandImg('.foot-brand img'),mw=mk?34:0,mh=mk?mw*mk.h/mk.w:0;for(let i=1;i<=pages;i++){doc.setPage(i);font(7.5,false,[120,126,131]);if(mk)doc.addImage(mk.data,'PNG',M,PH-30-mh/2,mw,mh);doc.text(A(`${st.id} · Calculated estimates from entered and published ratings; confirm with door-jamb labels, trailer VIN plate and a scale. State rules summarized from published compilations; verify with each state.`),M+(mk?mw+8:0),PH-26,{maxWidth:CW-60-(mk?mw+8:0)});doc.text(`Page ${i} of ${pages}`,PW-M,PH-26,{align:'right'})}
  return{blob:doc.output('blob'),name:`${st.id}_${st.day}.pdf`}
 }
 $('#pdfGo').onclick=async()=>{const m=$('#pdfMsg'),b=$('#pdfGo');b.disabled=true;m.textContent='Building the PDF…';
