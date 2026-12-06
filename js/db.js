@@ -440,10 +440,13 @@
     });
 
     L.TCATS = Object.fromEntries(rows(ref, 'SELECT code, label FROM trailer_categories ORDER BY sort_order').map((c) => [c.code, c.label]));
+    const trEst = {};
+    for (const e of rows(ref, 'SELECT trailer_id, field FROM trailer_estimated_fields')) (trEst[e.trailer_id] = trEst[e.trailer_id] || []).push(e.field);
     L.TR = rows(ref, 'SELECT * FROM trailers ORDER BY sort_order').map((r) => ({
       id: r.id, cat: r.category, name: r.name, type: r.hitch, len: r.length_ft, wid: r.width_ft, axles: r.axles,
       axcap: r.axle_capacity_lb, dry: r.dry_lb, gvwr: r.gvwr_lb, brakes: r.brakes, src: r.source, tng: r.tongue_ft,
       axp: r.axle_pos_ft, ep: r.empty_tongue_pct, dh: r.deck_h_in || 0, ih: r.interior_h_in || 0,
+      ...(r.brand ? { brand: r.brand, model: r.model, url: r.source_url, basis: r.data_basis, checked: r.checked } : {}), ...(trEst[r.id] ? { est: trEst[r.id] } : {}),
     }));
 
     L.ITEMS = rows(ref, 'SELECT name, weight_lb, length_ft, width_ft FROM cargo_items ORDER BY sort_order').map((x) => [x.name, x.weight_lb, x.length_ft, x.width_ft]);

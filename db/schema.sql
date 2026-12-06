@@ -92,10 +92,23 @@ CREATE TABLE trailers (
   empty_tongue_pct REAL NOT NULL,   -- empty trailer weight carried on the tongue, %
   deck_h_in   REAL NOT NULL DEFAULT 0,  -- deck / floor above the ground
   interior_h_in REAL NOT NULL DEFAULT 0, -- enclosed interior height, or side height of an open trailer; 0 = flat deck
+  brand       TEXT,                 -- maker, for searching and the source line
+  model       TEXT,
+  source_url  TEXT,                 -- the page the figures came from
+  data_basis  TEXT,                 -- how the figures were obtained (spec table, range, dealer listing...)
+  notes       TEXT,
+  checked     TEXT,                 -- date the source was checked
   source      TEXT NOT NULL REFERENCES data_sources(code),
   sort_order  INTEGER NOT NULL
 );
 CREATE INDEX trailers_category ON trailers(category);
+
+-- Which figures on a trailer are estimates rather than the maker's published spec.
+CREATE TABLE trailer_estimated_fields (
+  trailer_id TEXT NOT NULL REFERENCES trailers(id) ON DELETE CASCADE,
+  field      TEXT NOT NULL CHECK (field IN ('len','wid','axles','axcap','dry','gvwr','brakes','tng','axp','ep','dh','ih')),
+  PRIMARY KEY (trailer_id, field)
+);
 
 -- ---------------------------------------------------------------- cargo
 CREATE TABLE cargo_items (
