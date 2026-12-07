@@ -101,6 +101,7 @@ const p3=window.TowPlan3D?TowPlan3D($('#plan3d'),{
  state:()=>({S,c:compute(),sel}),geo,place,absX,snap,itemH,range:()=>range(),fmt,encl:t=>ENCL.has(t.cat)&&!t.box,env:z=>envOf(z),sideH:()=>sideH(),
  select:id=>{sel=id;renderSel();p3.update()},moved:()=>{const c=compute();renderTicket(c);if(sel!=null)renderSel()},dropped:()=>{save();render()}}):null;
 async function setView(three){
+ if(three&&!gate('3d'))return;
  if(three&&!p3)three=false;$('#v2d').setAttribute('aria-pressed',!three);$('#v3d').setAttribute('aria-pressed',three);
  svg.hidden=three;$('#planWrap').hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
  if(three){if(!await p3.show()){p3on=false;svg.hidden=false;$('#v2d').setAttribute('aria-pressed',true);$('#v3d').setAttribute('aria-pressed',false);$('#showDimsWrap').hidden=false;$('#plan3d').hidden=false;$('#plan3d .p3-bar').hidden=true;return}$('#plan3d .p3-bar').hidden=false}

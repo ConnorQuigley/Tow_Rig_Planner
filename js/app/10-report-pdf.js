@@ -43,7 +43,8 @@ async function buildPdf(){
  {const lg=await brandImg('.brand-logo');if(lg){const room=PW-M-(M+doc.getTextWidth('Tow rig weight and load report')+18),w=Math.min(190,room,lg.w),h=w*lg.h/lg.w;if(w>60)doc.addImage(lg.data,'PNG',PW-M-w,(92-h)/2,w,h)}}
  font(22,true);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
  y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(c.none?`No trailer · Truck ${fmt(c.truck)} lb · Payload left ${fmt(c.payCap-c.pay)} lb`:`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
- const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
+ const co=window.TowAccount&&TowAccount.can('brand')?TowAccount.profile().company:'';
+ const metaRows=[['Company',co],['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
  if(lastStates)metaRows.push(['Planned route',`${lastStates.a.label} to ${lastStates.b.label}${lastStates.v?' via '+lastStates.v.label:''} (~${fmt(lastStates.mi)} mi)`]);
  if(metaRows.length){head('Trip and rental details');table(['Field','Value'],metaRows,[170,CW-170])}
  if(mt.notes){para('Notes: '+mt.notes,10)}

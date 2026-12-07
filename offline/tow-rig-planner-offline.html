@@ -308,6 +308,33 @@ body.touring .fab{display:none}
 .tour-offer{position:fixed;z-index:800;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 32px));background:var(--bg);color:var(--ink);border:2px solid var(--yel);border-radius:14px;padding:14px 16px 12px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .tour-offer b{font-size:17px}.tour-offer p{margin:4px 0 10px;font-size:14.5px;line-height:1.45}.tour-offer .tour-btns{justify-content:flex-end}
 @media print{.tour-shade,.tour-spot,.tour-card,.tour-offer,.tour-btn{display:none!important}}
+/* account: profile button (top right of the header), menu, account page and plan badges */
+header.band>.wrap{position:relative}header.band h1.brand{padding-right:clamp(64px,22vw,200px)}
+.acct-slot{position:absolute;top:0;right:0;z-index:40}
+#acctBtn{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;min-height:44px}
+.acct-av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--yel);color:#1a1a1a;font-weight:800;font-size:14px;flex:none}.acct-av svg{width:22px;height:22px}
+.acct-nm{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-tier{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.acct-tier.t-pro{background:var(--yel);border-color:var(--yel);color:#1a1a1a}.acct-tier.t-enterprise{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media(max-width:560px){#acctBtn .acct-nm,#acctBtn .acct-tier{display:none}#acctBtn{padding:4px}}
+.acct-menu{position:absolute;right:0;top:52px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;gap:4px;width:min(280px,88vw);box-shadow:0 8px 24px #0006}.acct-menu[hidden]{display:none}
+.acct-menu button{text-align:left;border:0;background:transparent}.acct-menu button:hover,.acct-menu button:focus-visible{background:var(--bg)}
+.acct-mh{display:flex;gap:10px;align-items:center;padding:6px 8px 8px;border-bottom:1px solid var(--line);margin-bottom:2px}.acct-mh div,.acct-hero div{display:grid;line-height:1.3}.acct-mh span,.acct-hero div span{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.acct-page{position:fixed;inset:0;z-index:80;background:var(--bg);overflow-y:auto;padding:clamp(16px,4vw,40px) max(5vw,16px) 80px}.acct-page[hidden]{display:none}
+body.acct-open{overflow:hidden}body.acct-open .fab{display:none}
+.acct-wrap{max-width:980px;display:grid;gap:16px}
+.acct-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.acct-top h2{margin:0}
+.acct-hero{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.acct-hero .acct-av{width:52px;height:52px;font-size:20px}.acct-hero b{font-size:20px}.acct-hero .acct-tier{margin-left:auto;font-size:13px;padding:4px 10px}
+.acct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.acct-page .card h4{margin:16px 0 4px;display:flex;gap:8px;align-items:center}
+.acct-note{background:color-mix(in srgb,var(--yel) 18%,transparent);border-left:4px solid var(--yel);padding:8px 12px;border-radius:6px;margin:0 0 8px}
+.acct-tab{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px}.acct-tab th,.acct-tab td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+.acct-tab th:first-child,.acct-tab td:first-child{text-align:left}.acct-tab th small{display:block;font-weight:400;color:var(--mute)}
+.acct-tab .yes{color:var(--grn,#2e9d55);font-weight:800}.acct-tab .no{color:var(--mute)}.acct-buy td{border-bottom:0;padding-top:12px}
+.acct-cur{font-size:13px;font-weight:700;color:var(--mute)}.bad{color:var(--red)}
+.pro-pill{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:1px 6px;border-radius:999px;background:var(--ink);color:var(--bg);vertical-align:middle;line-height:1.5}
+.road .pro-pill{background:var(--yel);color:#1a1a1a}button.pri .pro-pill,label.btn.pri .pro-pill{background:#1a1a1a;color:var(--yel)}
+@media print{.acct-slot,.acct-page,.pro-pill{display:none!important}}
 </style>
 </head>
 <body>
@@ -337,7 +364,7 @@ body.touring .fab{display:none}
 <div class="pick-row"><label>Trailer<select id="qTrailer"></select></label></div></div>
 </div>
 <div id="tInfo" class="hint"></div>
-<div class="drawer-btns"><button type="button" class="pri" data-drawer="details" aria-controls="details" aria-expanded="false">View or edit truck and trailer</button><button type="button" data-drawer="finder" aria-controls="finder" aria-expanded="false">Find the ideal setup</button></div>
+<div class="drawer-btns"><button type="button" class="pri" data-drawer="details" aria-controls="details" aria-expanded="false">View or edit truck and trailer</button><button type="button" data-drawer="finder" data-feature="finder" aria-controls="finder" aria-expanded="false">Find the ideal setup</button></div>
 <div class="sec-all"><button id="tourBtn" type="button" class="tour-btn">Take the tour</button><span class="hint">Sections:</span><button id="secOpen" type="button">Expand all</button><button id="secClose" type="button">Collapse all</button></div>
 </div></header>
 
@@ -374,7 +401,7 @@ body.touring .fab{display:none}
 <h2>Load plan and weigh ticket</h2>
 <div class="rig">
 <div>
-<div class="viewsw" role="group" aria-label="Plan view"><button type="button" id="v2d" aria-pressed="true">2D plan</button><button type="button" id="v3d" aria-pressed="false">3D view</button></div>
+<div class="viewsw" role="group" aria-label="Plan view"><button type="button" id="v2d" aria-pressed="true">2D plan</button><button type="button" id="v3d" data-feature="3d" aria-pressed="false">3D view</button></div>
 <div class="plan-wrap" id="planWrap"><svg id="plan" role="img" aria-label="Top-down load plan of truck and trailer"></svg></div>
 <div id="plan3d" class="p3" hidden><div class="p3-stage"><p class="p3-msg" role="status" hidden></p><p class="p3-lv" aria-live="polite" hidden></p></div>
 <div class="p3-bar"><div class="p3-btns" role="group" aria-label="Camera"><button type="button" data-p3="iso" aria-pressed="true">3/4</button><button type="button" data-p3="top" aria-pressed="false">Top</button><button type="button" data-p3="side" aria-pressed="false">Side</button><button type="button" data-p3="rear" aria-pressed="false">Rear</button><button type="button" data-p3z="in" aria-label="Zoom in">+</button><button type="button" data-p3z="out" aria-label="Zoom out">−</button><button type="button" data-p3x aria-pressed="false">Exaggerate tilt ×5</button></div>
@@ -495,7 +522,7 @@ body.touring .fab{display:none}
 </div>
 <div class="two tk-two">
 <div class="card" id="tkCap"><h3>Add a ticket</h3>
-<div class="btns tk-btns"><button type="button" class="pri" id="tkCamBtn">Take a photo</button><input type="file" accept="image/*" capture="environment" id="tkCam" class="sr" tabindex="-1" aria-hidden="true"><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
+<div class="btns tk-btns"><button type="button" class="pri" id="tkCamBtn" data-feature="ocr">Take a photo</button><input type="file" accept="image/*" capture="environment" id="tkCam" class="sr" tabindex="-1" aria-hidden="true"><label class="btn">Choose an image<input type="file" accept="image/*" id="tkFile" class="sr"></label><button type="button" id="tkManual">Type it in</button></div>
 <p class="hint">Lay the ticket flat in good light and fill the frame. The first time, your browser asks to use the camera: allow it. The text is read on this device; nothing is uploaded. Always check the figures against the paper ticket.</p>
 <div id="tkCamMsg" class="tk-cammsg" role="alert" hidden></div>
 <div id="tkEdit"></div>
@@ -2634,7 +2661,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const title = (t) => t.weighed_at || new Date(t.created_at).toLocaleString();
 
     // ---------- editor ----------
+    const gate = (f) => { const A = window.TowAccount; if (!A || A.can(f)) return true; A.upsell(f); return false; };
     async function fromFile(file) {
+      if (file && !gate('ocr')) return;
       if (!file) return;
       let img;
       try { img = await loadImage(file); } catch (e) { api.flash(e.message); return; }
@@ -2689,6 +2718,7 @@ ${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'D
     function save() {
       const t = draft.t;
       if (!['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb'].some((k) => +t[k] > 0)) { api.flash('Enter at least one weight from the ticket'); return; }
+      if (!t.id && window.TowAccount) { let n = 0; try { n = store().listTickets().length; } catch (_) {} if (n >= window.TowAccount.limit('scaleTickets')) { window.TowAccount.upsell('tickets'); return; } }
       if (!t.id) { const s = api.snapshot(t.kind); t.plan = s; t.truck_name = s.truck; t.trailer_name = s.trailer; }
       try {
         const id = store().saveTicket(t, draft.bytes, 'image/jpeg');
@@ -2821,6 +2851,7 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
       throw err;
     }
     async function openCam() {
+      if (!gate('ocr')) return;
       camMsg('');
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) { $('#tkCam').click(); return; }
       const el = document.createElement('div');
@@ -2876,6 +2907,353 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
   };
   window.TowTickets.parse = parseTicket;
   window.TowTickets.reconcile = reconcile;
+})();
+</script>
+<script>/*
+ * Tow Rig Planner — site settings. This is the one file to edit when setting up accounts and payments.
+ * Everything here is safe to publish: the Supabase "anon" key is designed to be public (row-level security protects the
+ * data), and Lemon Squeezy checkout links and IDs are public too. Never put a secret / service-role key here.
+ * See README.md, "Accounts and plans", for the setup steps.
+ */
+window.TOWRIG_CONFIG = {
+  // Supabase (sign-in, profile, cloud backup). Project Settings → API: "Project URL" and the "anon public" key.
+  // Leave blank to run with a local, on-device profile only.
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+  googleSignIn: false,        // true once Google is enabled under Authentication → Providers in Supabase
+
+  // Lemon Squeezy (one-time Pro and Enterprise licenses). Create one product per plan with "Generate license keys" on.
+  lemonSqueezy: {
+    storeId: null,            // your store's numeric ID: keys from any other store are rejected
+    proCheckoutUrl: '',       // the product's "Share" / checkout link, e.g. https://yourstore.lemonsqueezy.com/buy/…
+    enterpriseCheckoutUrl: '',
+    proProductIds: [],        // product (or variant) IDs that unlock Pro …
+    enterpriseProductIds: [], // … and Enterprise; if left empty, a product name containing "Enterprise" means Enterprise
+  },
+
+  // Plan limits. false = preview: every feature stays unlocked and the plans are only shown (badges, account page).
+  enforcePlans: false,
+  freeLimits: { savedTrailers: 3, scaleTickets: 3 },
+
+  // Shown on the account page for help and Enterprise enquiries (leave blank to hide).
+  supportEmail: '',
+};
+</script>
+<script>/*
+ * Tow Rig Planner — user account, plans and licenses.
+ *
+ * Profile: name and company, kept on the device and, once signed in, in Supabase (table profiles).
+ * Sign-in: Supabase Auth (email magic link, optionally Google), loaded only when it's configured and used.
+ * Plans: Free, Pro (one-time) and Enterprise (one-time, more devices), unlocked by a Lemon Squeezy license key checked
+ * from the browser with Lemon Squeezy's license API. The key is saved to the profile so a signed-in user can unlock a
+ * new device. Cloud backup (Pro): the user database file in Supabase Storage (bucket backups, one folder per user).
+ * Settings: js/config.js. With enforcePlans off (preview), every feature stays unlocked and plans are only shown.
+ */
+(function () {
+  'use strict';
+  const C = window.TOWRIG_CONFIG || {}, LSC = C.lemonSqueezy || {};
+  const PKEY = 'towplanner-profile', LKEY = 'towplanner-license';
+  const RANK = { free: 0, pro: 1, enterprise: 2 }, NAME = { free: 'Free', pro: 'Pro', enterprise: 'Enterprise' };
+  const LS_API = 'https://api.lemonsqueezy.com/v1/licenses/';
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+
+  // ---------- what each plan includes ----------
+  // [feature key, what it is, lowest plan that has it, optional per-plan text]
+  const FEATURES = [
+    ['planner', 'Truck and trailer library, search and type filters', 'free'],
+    ['plan2d', '2D load plan, weigh ticket, every rating and warning', 'free'],
+    ['level', 'Hitch height and trailer leveling', 'free'],
+    ['rigging', 'Rigging plan, route and state laws, rentals, checklists', 'free'],
+    ['pdf', 'PDF report', 'free'],
+    ['trailers', 'Saved trailers', 'pro', { free: `Up to ${C.freeLimits?.savedTrailers ?? 3}`, pro: 'Unlimited', enterprise: 'Unlimited' }],
+    ['tickets', 'Scale tickets', 'pro', { free: `Typed in, up to ${C.freeLimits?.scaleTickets ?? 3}`, pro: 'Unlimited', enterprise: 'Unlimited' }],
+    ['ocr', 'Read scale tickets from a photo', 'pro'],
+    ['3d', '3D view', 'pro'],
+    ['finder', 'Find the ideal truck or trailer', 'pro'],
+    ['cloud', 'Back up to your account and restore on any device', 'pro'],
+    ['seats', 'Devices', 'pro', { free: 'This device', pro: 'Up to 3', enterprise: '5 or more (per license)' }],
+    ['brand', 'Your company name on PDF reports', 'enterprise'],
+    ['fleet', 'Shared company fleet library and team ticket archive (coming soon)', 'enterprise'],
+  ];
+  const need = (f) => (FEATURES.find((x) => x[0] === f) || [, , 'free'])[2];
+
+  // ---------- state ----------
+  let profile = Object.assign({ name: '', company: '' }, ls.get(PKEY) || {});
+  let license = ls.get(LKEY);           // { key, instanceId, tier, product, limit, usage, validatedAt, status }
+  let user = null, sbClient = null, sbP = null, flash = () => {}, note = '';
+  const tier = () => (license && license.tier && license.status !== 'invalid' ? license.tier : 'free');
+  const has = (f) => RANK[tier()] >= RANK[need(f)];
+  const can = (f) => !C.enforcePlans || has(f);
+  const limit = (k) => (C.enforcePlans && tier() === 'free' ? (C.freeLimits || {})[k] ?? Infinity : Infinity);
+  const configured = () => !!(C.supabaseUrl && C.supabaseAnonKey) && location.protocol !== 'file:';
+  const listeners = new Set(), changed = () => { render(); listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); };
+
+  // ---------- Supabase (loaded on demand) ----------
+  function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load the sign-in service.')); document.head.appendChild(s); }); }
+  function supa() {
+    if (!configured()) return Promise.reject(new Error('Accounts are not set up on this site yet.'));
+    if (!sbP) sbP = (window.supabase ? Promise.resolve() : loadScript(new URL('vendor/supabase/supabase.js', document.baseURI).href)).then(() => {
+      sbClient = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sbClient.auth.onAuthStateChange((_e, session) => setUser(session && session.user));
+      return sbClient.auth.getSession().then(({ data }) => { setUser(data.session && data.session.user); return sbClient; });
+    }).catch((e) => { sbP = null; throw e; });
+    return sbP;
+  }
+  let userKey = '';
+  async function setUser(u) {
+    const k = u ? u.id : '';
+    if (k === userKey) return; userKey = k; user = u || null;
+    if (user) {
+      profile.email = user.email || '';
+      try {
+        const { data } = await sbClient.from('profiles').select('*').eq('id', user.id).maybeSingle();
+        if (data) {
+          profile.name = data.display_name || profile.name; profile.company = data.company || profile.company; profile.backupAt = data.backup_at || null;
+          // a license saved on the account unlocks this device too
+          if (data.license_key && (!license || license.key !== data.license_key)) await activate(data.license_key, { quiet: true });
+        }
+        await saveRemote();
+      } catch (e) { console.error(e); }
+    } else delete profile.email;
+    ls.set(PKEY, { name: profile.name, company: profile.company });
+    changed();
+  }
+  async function saveRemote(extra = {}) {
+    if (!user || !sbClient) return;
+    const row = { id: user.id, display_name: profile.name || null, company: profile.company || null, updated_at: new Date().toISOString(), ...extra };
+    if (license && license.key) row.license_key = license.key;
+    const { error } = await sbClient.from('profiles').upsert(row);
+    if (error) throw error;
+  }
+
+  // ---------- Lemon Squeezy licenses ----------
+  async function lsCall(action, body) {
+    const r = await fetch(LS_API + action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
+    return r.json();
+  }
+  function tierOf(meta) {
+    const ids = [meta.product_id, meta.variant_id].map(Number);
+    if ((LSC.enterpriseProductIds || []).some((x) => ids.includes(Number(x)))) return 'enterprise';
+    if ((LSC.proProductIds || []).some((x) => ids.includes(Number(x)))) return 'pro';
+    return /enterprise/i.test(`${meta.product_name} ${meta.variant_name}`) ? 'enterprise' : 'pro';
+  }
+  async function activate(key, o = {}) {
+    key = String(key || '').trim();
+    if (!key) throw new Error('Enter the license key from your receipt.');
+    const j = await lsCall('activate', { license_key: key, instance_name: `Tow Rig Planner · ${navigator.platform || 'browser'} · ${new Date().toISOString().slice(0, 10)}` });
+    if (!j || !j.activated) throw new Error(j && j.error ? `That key wasn't accepted: ${j.error}` : 'That key could not be checked. Try again when online.');
+    const meta = j.meta || {};
+    if (LSC.storeId && Number(meta.store_id) !== Number(LSC.storeId)) {
+      try { await lsCall('deactivate', { license_key: key, instance_id: j.instance.id }); } catch (_) {}
+      throw new Error("That key isn't for Tow Rig Planner.");
+    }
+    const lk = j.license_key || {};
+    license = { key, instanceId: j.instance.id, tier: tierOf(meta), product: [meta.product_name, meta.variant_name].filter((x) => x && x !== 'Default').join(' · '), limit: lk.activation_limit, usage: lk.activation_usage, status: lk.status || 'active', validatedAt: Date.now() };
+    ls.set(LKEY, license);
+    if (!o.quiet) { try { await saveRemote(); } catch (e) { console.error(e); } }
+    changed();
+    return license;
+  }
+  async function validate() {
+    if (!license || !license.instanceId || Date.now() - (license.validatedAt || 0) < 864e5) return;
+    try {
+      const j = await lsCall('validate', { license_key: license.key, instance_id: license.instanceId });
+      if (j && j.valid) { license.status = (j.license_key || {}).status || 'active'; license.validatedAt = Date.now(); }
+      else if (j && j.license_key) { license.status = 'invalid'; }
+      ls.set(LKEY, license); changed();
+    } catch (_) { /* offline: keep the last good check */ }
+  }
+  async function deactivate() {
+    if (!license) return;
+    try { await lsCall('deactivate', { license_key: license.key, instance_id: license.instanceId }); } catch (_) {}
+    license = null; ls.set(LKEY, null);
+    try { await saveRemote({ license_key: null }); } catch (_) {}
+    changed();
+  }
+
+  // ---------- cloud backup (Pro) ----------
+  const backupPath = () => `${user.id}/towplanner-user.sqlite`;
+  async function cloudBackup() {
+    await supa(); if (!user) throw new Error('Sign in first.');
+    const blob = window.TowDB.user.exportFile();
+    const { error } = await sbClient.storage.from('backups').upload(backupPath(), blob, { upsert: true, contentType: 'application/vnd.sqlite3' });
+    if (error) throw error;
+    profile.backupAt = new Date().toISOString(); await saveRemote({ backup_at: profile.backupAt }); changed();
+  }
+  async function cloudRestore() {
+    await supa(); if (!user) throw new Error('Sign in first.');
+    const { data, error } = await sbClient.storage.from('backups').download(backupPath());
+    if (error) throw new Error(/not.?found|404/i.test(error.message || '') ? 'There is no backup on your account yet.' : error.message);
+    await window.TowDB.user.importFile(await data.arrayBuffer());
+    location.reload();
+  }
+  async function cloudDelete() {
+    await supa(); if (!user) return;
+    await sbClient.storage.from('backups').remove([backupPath()]);
+    await sbClient.from('profiles').delete().eq('id', user.id);
+    profile.backupAt = null; changed();
+  }
+
+  // ---------- UI: the profile button (top right) ----------
+  const initials = () => (profile.name || profile.email || '').split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  const AV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="currentColor"/><path d="M4 20c1.2-4 4.4-6 8-6s6.8 2 8 6" fill="currentColor"/></svg>';
+  const avatar = () => `<span class="acct-av">${initials() ? esc(initials()) : AV_SVG}</span>`;
+  const slot = document.createElement('div');
+  slot.className = 'acct-slot';
+  slot.innerHTML = `<button type="button" id="acctBtn" aria-haspopup="menu" aria-expanded="false"></button><div class="acct-menu" id="acctMenu" role="menu" hidden></div>`;
+  const page = document.createElement('section');
+  page.id = 'account'; page.className = 'acct-page'; page.hidden = true;
+  page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-labelledby', 'acctTitle');
+
+  function renderButton() {
+    const b = $('#acctBtn', slot), t = tier(), who = profile.name || (user ? user.email : '');
+    b.innerHTML = `${avatar()}<span class="acct-nm">${who ? esc(who.split(' ')[0]) : 'Account'}</span><span class="acct-tier t-${t}">${NAME[t]}</span>`;
+    b.setAttribute('aria-label', `Account: ${who || 'not signed in'}, ${NAME[t]} plan`);
+    $('#acctMenu', slot).innerHTML = `<div class="acct-mh">${avatar()}<div><b>${esc(profile.name || 'Your profile')}</b><span>${user ? esc(user.email) : configured() ? 'Not signed in' : 'Saved on this device'}</span></div></div>
+<button type="button" role="menuitem" data-acct="open">Account and plan</button>
+${t === 'free' ? '<button type="button" role="menuitem" data-acct="plans">Upgrade to Pro</button>' : ''}
+${configured() ? (user ? '<button type="button" role="menuitem" data-acct="out">Sign out</button>' : '<button type="button" role="menuitem" data-acct="in">Sign in</button>') : ''}`;
+  }
+  function menu(open) {
+    const m = $('#acctMenu', slot), b = $('#acctBtn', slot);
+    m.hidden = !open; b.setAttribute('aria-expanded', open);
+    if (open) { const f = m.querySelector('[role=menuitem]'); f && f.focus(); }
+  }
+  slot.addEventListener('click', (e) => {
+    if (e.target.closest('#acctBtn')) { menu($('#acctMenu', slot).hidden); return; }
+    const a = e.target.closest('[data-acct]'); if (!a) return;
+    menu(false);
+    const k = a.dataset.acct;
+    if (k === 'open') openPage();
+    else if (k === 'plans') openPage('plans');
+    else if (k === 'in') openPage('signin');
+    else if (k === 'out') signOut();
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.acct-slot')) menu(false); });
+  slot.addEventListener('keydown', (e) => {
+    const items = [...slot.querySelectorAll('[role=menuitem]')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { menu(false); $('#acctBtn', slot).focus(); }
+    else if (e.key === 'ArrowDown' && i >= 0) { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+
+  // ---------- UI: the account page ----------
+  const cell = (f, col) => { const v = f[3] && f[3][col]; if (v) return esc(v); return RANK[col] >= RANK[f[2]] ? '<span class="yes" aria-label="Included">✓</span>' : '<span class="no" aria-label="Not included">—</span>'; };
+  const checkout = (url) => { if (!url) return ''; const u = new URL(url); if (user && user.email) u.searchParams.set('checkout[email]', user.email); if (user) u.searchParams.set('checkout[custom][user_id]', user.id); return u.href; };
+  function renderPage() {
+    const t = tier(), lic = license, signedIn = !!user;
+    const buy = (pl) => { const url = pl === 'pro' ? LSC.proCheckoutUrl : LSC.enterpriseCheckoutUrl; if (t === pl) return '<span class="acct-cur">Your plan</span>'; if (RANK[t] > RANK[pl]) return ''; return url ? `<a class="btn pri" href="${esc(checkout(url))}" target="_blank" rel="noopener">Get ${NAME[pl]}</a>` : '<span class="hint">Coming soon</span>'; };
+    page.innerHTML = `<div class="wrap acct-wrap">
+<div class="acct-top"><h2 id="acctTitle">Account</h2><button type="button" class="acct-x" data-ap="close" aria-label="Close the account page">Close</button></div>
+<div class="acct-hero">${avatar()}<div><b>${esc(profile.name || 'Your profile')}</b><span>${signedIn ? esc(user.email) : configured() ? 'Not signed in' : 'Saved on this device'}</span></div><span class="acct-tier t-${t}">${NAME[t]} plan</span></div>
+${note ? `<p class="acct-note" role="status">${esc(note)}</p>` : ''}
+<div class="acct-grid">
+<section class="card" aria-labelledby="apP"><h3 id="apP">Profile</h3>
+<div class="grid"><label>Name<input id="apName" autocomplete="name" value="${esc(profile.name)}" maxlength="60"></label><label>Company <small>(on PDF reports with Enterprise)</small><input id="apCo" autocomplete="organization" value="${esc(profile.company)}" maxlength="80"></label></div>
+<div class="btns"><button type="button" class="pri" data-ap="save">Save profile</button></div></section>
+<section class="card" id="apSignin" aria-labelledby="apS"><h3 id="apS">Sign in</h3>
+${!configured() ? `<p class="hint">Accounts aren't switched on for this site yet, so your profile and plans stay on this device. ${location.protocol === 'file:' ? 'The offline file always works this way.' : ''}</p>`
+  : signedIn ? `<p>Signed in as <b>${esc(user.email)}</b>. Your profile${lic ? ' and license' : ''} follow you to any device you sign in on.</p><div class="btns"><button type="button" data-ap="out">Sign out</button></div>`
+  : `<p class="hint">Sign in to keep your profile and license with you on every device${has('cloud') ? ' and back up your plans' : ''}. We email you a link; no password needed.</p>
+<form class="grid" data-ap="magic"><label>Email<input id="apEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label><div class="btns" style="align-self:end"><button class="pri" type="submit">Email me a sign-in link</button></div></form>
+${C.googleSignIn ? '<div class="btns"><button type="button" data-ap="google">Continue with Google</button></div>' : ''}`}
+</section></div>
+<section class="card acct-plans" id="apPlans" aria-labelledby="apPl"><h3 id="apPl">Plan</h3>
+${C.enforcePlans ? '' : '<p class="acct-note">Preview: every feature is unlocked for everyone while plans are being set up. Badges show what will be Pro.</p>'}
+<div class="scroll"><table class="acct-tab"><thead><tr><th>Feature</th><th>Free</th><th>Pro <small>one-time</small></th><th>Enterprise <small>one-time</small></th></tr></thead><tbody>
+${FEATURES.map((f) => `<tr><td>${esc(f[1])}</td><td>${cell(f, 'free')}</td><td>${cell(f, 'pro')}</td><td>${cell(f, 'enterprise')}</td></tr>`).join('')}
+<tr class="acct-buy"><td></td><td>${t === 'free' ? '<span class="acct-cur">Your plan</span>' : ''}</td><td>${buy('pro')}</td><td>${buy('enterprise')}</td></tr></tbody></table></div>
+<h4>License key</h4>
+${lic ? `<p>${esc(NAME[lic.tier])} license${lic.product ? ` (${esc(lic.product)})` : ''}, key ending <b>${esc(lic.key.slice(-6))}</b>${lic.limit ? `, used on ${lic.usage ?? '?'} of ${lic.limit} devices` : ''}${lic.status === 'invalid' ? ' — <b class="bad">no longer valid</b>' : ''}.</p><div class="btns"><button type="button" data-ap="deact">Remove from this device</button></div>`
+  : `<p class="hint">Bought Pro or Enterprise? Paste the license key from your receipt email to unlock this device.</p><form class="grid" data-ap="lic"><label>License key<input id="apKey" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"></label><div class="btns" style="align-self:end"><button class="pri" type="submit">Activate</button></div></form>`}
+</section>
+<section class="card" aria-labelledby="apD"><h3 id="apD">Your data</h3>
+<p class="hint">Plans, saved trailers, checklists and scale tickets are stored on this device.</p>
+<div class="btns"><button type="button" data-ap="dl">Download a backup (.sqlite)</button></div>
+${configured() ? `<h4>Account backup ${has('cloud') ? '' : '<span class="pro-pill">PRO</span>'}</h4>
+${signedIn ? `<p class="hint">${profile.backupAt ? `Last backed up ${esc(new Date(profile.backupAt).toLocaleString())}.` : 'No backup on your account yet.'} Restoring replaces what's on this device.</p>
+<div class="btns"><button type="button" class="pri" data-ap="cb" ${can('cloud') ? '' : 'disabled'}>Back up to my account</button><button type="button" data-ap="cr" ${can('cloud') ? '' : 'disabled'}>Restore from my account</button><button type="button" class="danger" data-ap="cd">Delete my account data</button></div>`
+  : '<p class="hint">Sign in to back up to your account and restore on another device.</p>'}` : ''}
+</section>
+<section class="card" aria-labelledby="apH"><h3 id="apH">Help</h3><div class="btns"><button type="button" data-ap="tour">Take the tour</button>${C.supportEmail ? `<a class="btn" href="mailto:${esc(C.supportEmail)}">Email support</a>` : ''}</div></section>
+</div>`;
+  }
+  function render() { renderButton(); if (!page.hidden) renderPage(); badges(); }
+  function openPage(part) {
+    renderPage(); page.hidden = false; document.body.classList.add('acct-open');
+    if (location.hash !== '#account') history.pushState(null, '', '#account');
+    const el = part === 'plans' ? $('#apPlans', page) : part === 'signin' ? $('#apSignin', page) : null;
+    requestAnimationFrame(() => { if (el) el.scrollIntoView({ block: 'start' }); const f = el ? el.querySelector('input,button,a') : $('#acctTitle', page); if (f) { if (!el) f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: !!el }); } });
+  }
+  function closePage(fromHash) {
+    if (page.hidden) return; page.hidden = true; note = ''; document.body.classList.remove('acct-open');
+    if (!fromHash && location.hash === '#account') history.back();
+    $('#acctBtn', slot).focus({ preventScroll: true });
+  }
+  const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { note = e.message || String(e); renderPage(); } finally { if (btn && btn.isConnected) btn.disabled = false; } };
+  page.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ap]'); if (!b || b.tagName === 'FORM') return;
+    const k = b.dataset.ap;
+    if (k === 'close') closePage();
+    else if (k === 'save') busy(b, async () => {
+      profile.name = $('#apName', page).value.trim(); profile.company = $('#apCo', page).value.trim();
+      ls.set(PKEY, { name: profile.name, company: profile.company }); await saveRemote(); note = 'Profile saved.'; changed();
+    });
+    else if (k === 'out') busy(b, signOut);
+    else if (k === 'google') busy(b, async () => { const s = await supa(); await s.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); });
+    else if (k === 'deact') busy(b, async () => { if (confirm('Remove the license from this device? You can activate it again later.')) { await deactivate(); note = 'License removed from this device.'; } });
+    else if (k === 'dl') { const a = document.createElement('a'); a.href = URL.createObjectURL(window.TowDB.user.exportFile()); a.download = `tow-rig-planner-backup-${new Date().toISOString().slice(0, 10)}.sqlite`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    else if (k === 'cb') busy(b, async () => { await cloudBackup(); note = 'Backed up to your account.'; renderPage(); });
+    else if (k === 'cr') busy(b, async () => { if (confirm('Replace everything on this device with the backup from your account?')) await cloudRestore(); });
+    else if (k === 'cd') busy(b, async () => { if (confirm('Delete your backup and profile from your account? Data on this device stays.')) { await cloudDelete(); note = 'Account data deleted. Sign out to finish; to close the sign-in itself, contact support.'; renderPage(); } });
+    else if (k === 'tour') { closePage(); const t = document.getElementById('tourBtn'); if (t) setTimeout(() => t.click(), 200); }
+  });
+  page.addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target, btn = f.querySelector('button[type=submit]');
+    if (f.dataset.ap === 'magic') busy(btn, async () => {
+      const s = await supa(), email = $('#apEmail', page).value.trim();
+      const { error } = await s.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) throw error;
+      note = `Check ${email} for a sign-in link, then open it on this device.`; renderPage();
+    });
+    else if (f.dataset.ap === 'lic') busy(btn, async () => { const l = await activate($('#apKey', page).value); note = `${NAME[l.tier]} unlocked on this device.`; renderPage(); });
+  });
+  page.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePage(); });
+  addEventListener('popstate', () => { if (location.hash === '#account') { if (page.hidden) openPage(); } else closePage(true); });
+  async function signOut() { if (sbClient) await sbClient.auth.signOut(); user = null; userKey = ''; delete profile.email; note = ''; changed(); }
+
+  // ---------- Pro badges on the features that will need a plan ----------
+  function badges() {
+    document.querySelectorAll('[data-feature]').forEach((el) => {
+      const f = el.dataset.feature, show = !has(f), pill = el.querySelector(':scope > .pro-pill');
+      if (show && !pill) el.insertAdjacentHTML('beforeend', ` <span class="pro-pill" aria-label="${NAME[need(f)]} feature">${need(f) === 'enterprise' ? 'ENT' : 'PRO'}</span>`);
+      else if (!show && pill) pill.remove();
+    });
+  }
+  // a feature the plan doesn't include (only when plans are enforced): open the plans with a note
+  function upsell(f) {
+    const x = FEATURES.find((y) => y[0] === f);
+    note = `${x ? x[1] : 'That feature'} is part of ${NAME[need(f)]}. Upgrade, or activate your license key below.`;
+    openPage('plans'); flash(note);
+  }
+
+  // ---------- start ----------
+  function mount(o = {}) {
+    if (o.flash) flash = o.flash;
+    const head = document.querySelector('header.band .wrap');
+    if (head) head.prepend(slot); else document.body.prepend(slot);
+    document.body.appendChild(page);
+    render();
+    // finish a sign-in that just came back from the email link or Google, or restore a saved session
+    const back = /access_token=|refresh_token=|[?&]code=|error_description=/.test(location.hash + location.search);
+    let saved = false; try { saved = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (_) {}
+    if (configured() && (back || saved)) supa().then(() => { if (back) { history.replaceState(null, '', location.pathname); openPage(); } }).catch((e) => console.error(e));
+    if (location.hash === '#account') openPage();
+    validate();
+  }
+  window.TowAccount = { mount, can, has, limit, upsell, tier, profile: () => ({ ...profile }), onChange: (f) => listeners.add(f), features: FEATURES, open: openPage };
 })();
 </script>
 <script>/*
@@ -3058,6 +3436,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   }
 
 const $=s=>document.querySelector(s);
+// plan check (js/account.js): true when the feature can be used, else opens the plans and returns false
+function gate(f){const A=window.TowAccount;if(!A||A.can(f))return true;A.upsell(f);return false}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
@@ -3389,6 +3769,7 @@ const p3=window.TowPlan3D?TowPlan3D($('#plan3d'),{
  state:()=>({S,c:compute(),sel}),geo,place,absX,snap,itemH,range:()=>range(),fmt,encl:t=>ENCL.has(t.cat)&&!t.box,env:z=>envOf(z),sideH:()=>sideH(),
  select:id=>{sel=id;renderSel();p3.update()},moved:()=>{const c=compute();renderTicket(c);if(sel!=null)renderSel()},dropped:()=>{save();render()}}):null;
 async function setView(three){
+ if(three&&!gate('3d'))return;
  if(three&&!p3)three=false;$('#v2d').setAttribute('aria-pressed',!three);$('#v3d').setAttribute('aria-pressed',three);
  svg.hidden=three;$('#planWrap').hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
  if(three){if(!await p3.show()){p3on=false;svg.hidden=false;$('#v2d').setAttribute('aria-pressed',true);$('#v3d').setAttribute('aria-pressed',false);$('#showDimsWrap').hidden=false;$('#plan3d').hidden=false;$('#plan3d .p3-bar').hidden=true;return}$('#plan3d .p3-bar').hidden=false}
@@ -3931,7 +4312,8 @@ async function buildPdf(){
  {const lg=await brandImg('.brand-logo');if(lg){const room=PW-M-(M+doc.getTextWidth('Tow rig weight and load report')+18),w=Math.min(190,room,lg.w),h=w*lg.h/lg.w;if(w>60)doc.addImage(lg.data,'PNG',PW-M-w,(92-h)/2,w,h)}}
  font(22,true);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
  y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(c.none?`No trailer · Truck ${fmt(c.truck)} lb · Payload left ${fmt(c.payCap-c.pay)} lb`:`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
- const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
+ const co=window.TowAccount&&TowAccount.can('brand')?TowAccount.profile().company:'';
+ const metaRows=[['Company',co],['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
  if(lastStates)metaRows.push(['Planned route',`${lastStates.a.label} to ${lastStates.b.label}${lastStates.v?' via '+lastStates.v.label:''} (~${fmt(lastStates.mi)} mi)`]);
  if(metaRows.length){head('Trip and rental details');table(['Field','Value'],metaRows,[170,CW-170])}
  if(mt.notes){para('Notes: '+mt.notes,10)}
@@ -4056,7 +4438,7 @@ ${MY.length?`<ul>${MY.map(t=>`<li class="${t.id===S.trailerP?'cur':''}"><span><b
 <div class="btns"><button id="myExp"${MY.length?'':' disabled'}>Export saved trailers</button><label class="btnlike"><input type="file" id="myImp" accept=".json,application/json" hidden>Import…</label><span id="myMsg" class="hint"></span></div>`}
 function snapTrailer(name,id){const r=S.trailer,t={};for(const k of['type','len','wid','tng','axp','axles','axcap','dry','gvwr','ep','brakes','cat','dh','ih','cplh'])t[k]=r[k];if(r.brand)t.brand=r.brand;t.cat=t.cat&&t.cat!=='undefined'?t.cat:'mine';return{...t,id,name:name||'My trailer',src:'mine'}}
 $('#myTr').addEventListener('click',async e=>{const b=e.target;const name=(($('#myName')||{}).value||'').trim()||'My trailer';
- if(b.id==='myNew'){const t=snapTrailer(name,'my-'+Date.now().toString(36));MY.push(t);saveMY();S.trailer={...t};S.trailerP=t.id;save();trailerOpts();buildForms();render();truckInfo();flash('Saved to my trailers')}
+ if(b.id==='myNew'){if(window.TowAccount&&MY.length>=TowAccount.limit('savedTrailers')){TowAccount.upsell('trailers');return}const t=snapTrailer(name,'my-'+Date.now().toString(36));MY.push(t);saveMY();S.trailer={...t};S.trailerP=t.id;save();trailerOpts();buildForms();render();truckInfo();flash('Saved to my trailers')}
  else if(b.id==='myUpd'){const i=MY.findIndex(t=>t.id===S.trailerP);if(i<0)return;MY[i]=snapTrailer(name,S.trailerP);saveMY();S.trailer={...MY[i]};save();trailerOpts();buildForms();render();truckInfo();flash('Saved trailer updated')}
  else if(b.dataset.myUse)setTrailer(b.dataset.myUse);
  else if(b.dataset.myDel){const id=b.dataset.myDel;if(myDel!==id){myDel=id;renderMy();setTimeout(()=>{if(myDel===id){myDel=null;renderMy()}},4000);return}
@@ -4127,7 +4509,7 @@ function showPanel(id,open){const el=document.getElementById(id);if(!el)return;e
  document.querySelectorAll(`[aria-controls="${id}"]`).forEach(b=>{b.setAttribute('aria-expanded',open);b.classList.toggle('on',open)});
  panelsOpen=[...document.querySelectorAll('.drawer,.lpanel')].filter(x=>!x.hidden).map(x=>x.id);if(open&&id==='finder')findSoon();try{localStorage.setItem(PANEL_KEY,JSON.stringify(panelsOpen))}catch(e){}}
 {const keep=panelsOpen.slice();document.querySelectorAll('.drawer,.lpanel').forEach(el=>showPanel(el.id,keep.includes(el.id)))}
-document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;showPanel(id,open);
+document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;if(open&&b.dataset.feature&&!gate(b.dataset.feature))return;showPanel(id,open);
  if(open&&b.dataset.drawer)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
 document.querySelectorAll('[data-drawer-close]').forEach(b=>b.addEventListener('click',()=>{const d=b.closest('.drawer');showPanel(d.id,false);const t=document.querySelector(`[aria-controls="${d.id}"]`);if(t){t.focus({preventScroll:true});t.scrollIntoView({block:'nearest'})}}));
 $('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
@@ -4143,6 +4525,8 @@ try{if(localStorage.getItem(VIEW_KEY)==='3d')setView(true)}catch(e){}
 if(window.TowTour){const tour=TowTour({reveal:el=>openSec(el),noTrailer:()=>noTr(),panels:()=>panelsOpen.slice(),
   restorePanels:L=>{if(L)document.querySelectorAll('.drawer,.lpanel').forEach(el=>{if(!el.hidden!==L.includes(el.id))showPanel(el.id,L.includes(el.id))})}});
  $('#tourBtn').onclick=()=>tour.start();if(firstRun)setTimeout(()=>tour.offer(),900)}
+// account and plan: the profile button at the top right and the account page (js/account.js)
+if(window.TowAccount)TowAccount.mount({flash});
 boot.hidden = true;
 })();
 </script>

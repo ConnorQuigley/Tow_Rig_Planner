@@ -29,6 +29,9 @@ swap('<script src="js/db.js"></script>', inlineScript(read('js/db.js')));
 swap('<script src="js/plan3d.js"></script>', inlineScript(read('vendor/three/three.min.js')) + '\n' + inlineScript(read('js/plan3d.js')));
 // scale tickets: the ticket reader (Tesseract, ~11 MB) is not inlined; the offline file asks for typed figures instead
 swap('<script src="js/tickets.js"></script>', inlineScript(read('js/tickets.js')));
+// accounts need a web address, so the offline file keeps the profile and plan on the device only
+swap('<script src="js/config.js"></script>', inlineScript(read('js/config.js')));
+swap('<script src="js/account.js"></script>', inlineScript(read('js/account.js')));
 swap('<script src="js/tour.js"></script>', inlineScript(read('js/tour.js')));
 swap('<script src="js/app.js"></script>', inlineScript(read('js/app.js')));
 

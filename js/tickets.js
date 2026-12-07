@@ -391,7 +391,9 @@
     const title = (t) => t.weighed_at || new Date(t.created_at).toLocaleString();
 
     // ---------- editor ----------
+    const gate = (f) => { const A = window.TowAccount; if (!A || A.can(f)) return true; A.upsell(f); return false; };
     async function fromFile(file) {
+      if (file && !gate('ocr')) return;
       if (!file) return;
       let img;
       try { img = await loadImage(file); } catch (e) { api.flash(e.message); return; }
@@ -446,6 +448,7 @@ ${inp('steer_lb', 'Steer axle (truck front), lb', 'number')}${inp('drive_lb', 'D
     function save() {
       const t = draft.t;
       if (!['steer_lb', 'drive_lb', 'trailer_lb', 'gross_lb'].some((k) => +t[k] > 0)) { api.flash('Enter at least one weight from the ticket'); return; }
+      if (!t.id && window.TowAccount) { let n = 0; try { n = store().listTickets().length; } catch (_) {} if (n >= window.TowAccount.limit('scaleTickets')) { window.TowAccount.upsell('tickets'); return; } }
       if (!t.id) { const s = api.snapshot(t.kind); t.plan = s; t.truck_name = s.truck; t.trailer_name = s.trailer; }
       try {
         const id = store().saveTicket(t, draft.bytes, 'image/jpeg');
@@ -578,6 +581,7 @@ ${combo && p.TW > 0 ? `<p class="hint">The plan expects about ${fmt(Math.round(p
       throw err;
     }
     async function openCam() {
+      if (!gate('ocr')) return;
       camMsg('');
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) { $('#tkCam').click(); return; }
       const el = document.createElement('div');

@@ -56,7 +56,7 @@ function showPanel(id,open){const el=document.getElementById(id);if(!el)return;e
  document.querySelectorAll(`[aria-controls="${id}"]`).forEach(b=>{b.setAttribute('aria-expanded',open);b.classList.toggle('on',open)});
  panelsOpen=[...document.querySelectorAll('.drawer,.lpanel')].filter(x=>!x.hidden).map(x=>x.id);if(open&&id==='finder')findSoon();try{localStorage.setItem(PANEL_KEY,JSON.stringify(panelsOpen))}catch(e){}}
 {const keep=panelsOpen.slice();document.querySelectorAll('.drawer,.lpanel').forEach(el=>showPanel(el.id,keep.includes(el.id)))}
-document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;showPanel(id,open);
+document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;if(open&&b.dataset.feature&&!gate(b.dataset.feature))return;showPanel(id,open);
  if(open&&b.dataset.drawer)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
 document.querySelectorAll('[data-drawer-close]').forEach(b=>b.addEventListener('click',()=>{const d=b.closest('.drawer');showPanel(d.id,false);const t=document.querySelector(`[aria-controls="${d.id}"]`);if(t){t.focus({preventScroll:true});t.scrollIntoView({block:'nearest'})}}));
 $('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
@@ -72,5 +72,7 @@ try{if(localStorage.getItem(VIEW_KEY)==='3d')setView(true)}catch(e){}
 if(window.TowTour){const tour=TowTour({reveal:el=>openSec(el),noTrailer:()=>noTr(),panels:()=>panelsOpen.slice(),
   restorePanels:L=>{if(L)document.querySelectorAll('.drawer,.lpanel').forEach(el=>{if(!el.hidden!==L.includes(el.id))showPanel(el.id,L.includes(el.id))})}});
  $('#tourBtn').onclick=()=>tour.start();if(firstRun)setTimeout(()=>tour.offer(),900)}
+// account and plan: the profile button at the top right and the account page (js/account.js)
+if(window.TowAccount)TowAccount.mount({flash});
 boot.hidden = true;
 })();

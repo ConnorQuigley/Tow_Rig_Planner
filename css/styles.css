@@ -292,3 +292,30 @@ body.touring .fab{display:none}
 .tour-offer{position:fixed;z-index:800;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 32px));background:var(--bg);color:var(--ink);border:2px solid var(--yel);border-radius:14px;padding:14px 16px 12px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .tour-offer b{font-size:17px}.tour-offer p{margin:4px 0 10px;font-size:14.5px;line-height:1.45}.tour-offer .tour-btns{justify-content:flex-end}
 @media print{.tour-shade,.tour-spot,.tour-card,.tour-offer,.tour-btn{display:none!important}}
+/* account: profile button (top right of the header), menu, account page and plan badges */
+header.band>.wrap{position:relative}header.band h1.brand{padding-right:clamp(64px,22vw,200px)}
+.acct-slot{position:absolute;top:0;right:0;z-index:40}
+#acctBtn{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;min-height:44px}
+.acct-av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--yel);color:#1a1a1a;font-weight:800;font-size:14px;flex:none}.acct-av svg{width:22px;height:22px}
+.acct-nm{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-tier{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.acct-tier.t-pro{background:var(--yel);border-color:var(--yel);color:#1a1a1a}.acct-tier.t-enterprise{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media(max-width:560px){#acctBtn .acct-nm,#acctBtn .acct-tier{display:none}#acctBtn{padding:4px}}
+.acct-menu{position:absolute;right:0;top:52px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;gap:4px;width:min(280px,88vw);box-shadow:0 8px 24px #0006}.acct-menu[hidden]{display:none}
+.acct-menu button{text-align:left;border:0;background:transparent}.acct-menu button:hover,.acct-menu button:focus-visible{background:var(--bg)}
+.acct-mh{display:flex;gap:10px;align-items:center;padding:6px 8px 8px;border-bottom:1px solid var(--line);margin-bottom:2px}.acct-mh div,.acct-hero div{display:grid;line-height:1.3}.acct-mh span,.acct-hero div span{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.acct-page{position:fixed;inset:0;z-index:80;background:var(--bg);overflow-y:auto;padding:clamp(16px,4vw,40px) max(5vw,16px) 80px}.acct-page[hidden]{display:none}
+body.acct-open{overflow:hidden}body.acct-open .fab{display:none}
+.acct-wrap{max-width:980px;display:grid;gap:16px}
+.acct-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.acct-top h2{margin:0}
+.acct-hero{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.acct-hero .acct-av{width:52px;height:52px;font-size:20px}.acct-hero b{font-size:20px}.acct-hero .acct-tier{margin-left:auto;font-size:13px;padding:4px 10px}
+.acct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.acct-page .card h4{margin:16px 0 4px;display:flex;gap:8px;align-items:center}
+.acct-note{background:color-mix(in srgb,var(--yel) 18%,transparent);border-left:4px solid var(--yel);padding:8px 12px;border-radius:6px;margin:0 0 8px}
+.acct-tab{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px}.acct-tab th,.acct-tab td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+.acct-tab th:first-child,.acct-tab td:first-child{text-align:left}.acct-tab th small{display:block;font-weight:400;color:var(--mute)}
+.acct-tab .yes{color:var(--grn,#2e9d55);font-weight:800}.acct-tab .no{color:var(--mute)}.acct-buy td{border-bottom:0;padding-top:12px}
+.acct-cur{font-size:13px;font-weight:700;color:var(--mute)}.bad{color:var(--red)}
+.pro-pill{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:1px 6px;border-radius:999px;background:var(--ink);color:var(--bg);vertical-align:middle;line-height:1.5}
+.road .pro-pill{background:var(--yel);color:#1a1a1a}button.pri .pro-pill,label.btn.pri .pro-pill{background:#1a1a1a;color:var(--yel)}
+@media print{.acct-slot,.acct-page,.pro-pill{display:none!important}}

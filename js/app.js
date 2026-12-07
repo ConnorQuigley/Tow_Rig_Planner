@@ -26,6 +26,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   }
 
 const $=s=>document.querySelector(s);
+// plan check (js/account.js): true when the feature can be used, else opens the plans and returns false
+function gate(f){const A=window.TowAccount;if(!A||A.can(f))return true;A.upsell(f);return false}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
@@ -357,6 +359,7 @@ const p3=window.TowPlan3D?TowPlan3D($('#plan3d'),{
  state:()=>({S,c:compute(),sel}),geo,place,absX,snap,itemH,range:()=>range(),fmt,encl:t=>ENCL.has(t.cat)&&!t.box,env:z=>envOf(z),sideH:()=>sideH(),
  select:id=>{sel=id;renderSel();p3.update()},moved:()=>{const c=compute();renderTicket(c);if(sel!=null)renderSel()},dropped:()=>{save();render()}}):null;
 async function setView(three){
+ if(three&&!gate('3d'))return;
  if(three&&!p3)three=false;$('#v2d').setAttribute('aria-pressed',!three);$('#v3d').setAttribute('aria-pressed',three);
  svg.hidden=three;$('#planWrap').hidden=three;p3on=three;$('#showDimsWrap').hidden=three;
  if(three){if(!await p3.show()){p3on=false;svg.hidden=false;$('#v2d').setAttribute('aria-pressed',true);$('#v3d').setAttribute('aria-pressed',false);$('#showDimsWrap').hidden=false;$('#plan3d').hidden=false;$('#plan3d .p3-bar').hidden=true;return}$('#plan3d .p3-bar').hidden=false}
@@ -899,7 +902,8 @@ async function buildPdf(){
  {const lg=await brandImg('.brand-logo');if(lg){const room=PW-M-(M+doc.getTextWidth('Tow rig weight and load report')+18),w=Math.min(190,room,lg.w),h=w*lg.h/lg.w;if(w>60)doc.addImage(lg.data,'PNG',PW-M-w,(92-h)/2,w,h)}}
  font(22,true);font(10,false,[80,88,94]);doc.text(A(`Created ${st.txt} (${st.tz})`),M,64);doc.text(A(`Report ${st.id}`),M,78);
  y=122;let[vt,vc]=verdict(L);const near=rowsFor(c).filter(([,v,cap,,wa])=>status(v,cap,wa)==='warn').length;if(near&&vt==='PASSES ALL CHECKS')vt=`PASSES (${near} near limit)`;font(15,true,vc);doc.text(vt,M,y);font(10,false);doc.text(A(c.none?`No trailer · Truck ${fmt(c.truck)} lb · Payload left ${fmt(c.payCap-c.pay)} lb`:`Tongue ${fmt(c.TW)} lb (${c.twPct.toFixed(1)}%) · Trailer ${fmt(c.G)} lb · Combined ${fmt(c.GCW)} lb`),M+CW,y,{align:'right'});y+=18;
- const metaRows=[['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
+ const co=window.TowAccount&&TowAccount.can('brand')?TowAccount.profile().company:'';
+ const metaRows=[['Company',co],['Prepared for',mt.name],['Rental company / location',mt.rent],['Reservation / contract #',mt.res],['Truck plate / unit',mt.truck],['Trailer plate / unit',mt.trailer],['Pickup date',mt.pick],['Return date',mt.ret]].filter(x=>x[1]);
  if(lastStates)metaRows.push(['Planned route',`${lastStates.a.label} to ${lastStates.b.label}${lastStates.v?' via '+lastStates.v.label:''} (~${fmt(lastStates.mi)} mi)`]);
  if(metaRows.length){head('Trip and rental details');table(['Field','Value'],metaRows,[170,CW-170])}
  if(mt.notes){para('Notes: '+mt.notes,10)}
@@ -1024,7 +1028,7 @@ ${MY.length?`<ul>${MY.map(t=>`<li class="${t.id===S.trailerP?'cur':''}"><span><b
 <div class="btns"><button id="myExp"${MY.length?'':' disabled'}>Export saved trailers</button><label class="btnlike"><input type="file" id="myImp" accept=".json,application/json" hidden>Import…</label><span id="myMsg" class="hint"></span></div>`}
 function snapTrailer(name,id){const r=S.trailer,t={};for(const k of['type','len','wid','tng','axp','axles','axcap','dry','gvwr','ep','brakes','cat','dh','ih','cplh'])t[k]=r[k];if(r.brand)t.brand=r.brand;t.cat=t.cat&&t.cat!=='undefined'?t.cat:'mine';return{...t,id,name:name||'My trailer',src:'mine'}}
 $('#myTr').addEventListener('click',async e=>{const b=e.target;const name=(($('#myName')||{}).value||'').trim()||'My trailer';
- if(b.id==='myNew'){const t=snapTrailer(name,'my-'+Date.now().toString(36));MY.push(t);saveMY();S.trailer={...t};S.trailerP=t.id;save();trailerOpts();buildForms();render();truckInfo();flash('Saved to my trailers')}
+ if(b.id==='myNew'){if(window.TowAccount&&MY.length>=TowAccount.limit('savedTrailers')){TowAccount.upsell('trailers');return}const t=snapTrailer(name,'my-'+Date.now().toString(36));MY.push(t);saveMY();S.trailer={...t};S.trailerP=t.id;save();trailerOpts();buildForms();render();truckInfo();flash('Saved to my trailers')}
  else if(b.id==='myUpd'){const i=MY.findIndex(t=>t.id===S.trailerP);if(i<0)return;MY[i]=snapTrailer(name,S.trailerP);saveMY();S.trailer={...MY[i]};save();trailerOpts();buildForms();render();truckInfo();flash('Saved trailer updated')}
  else if(b.dataset.myUse)setTrailer(b.dataset.myUse);
  else if(b.dataset.myDel){const id=b.dataset.myDel;if(myDel!==id){myDel=id;renderMy();setTimeout(()=>{if(myDel===id){myDel=null;renderMy()}},4000);return}
@@ -1095,7 +1099,7 @@ function showPanel(id,open){const el=document.getElementById(id);if(!el)return;e
  document.querySelectorAll(`[aria-controls="${id}"]`).forEach(b=>{b.setAttribute('aria-expanded',open);b.classList.toggle('on',open)});
  panelsOpen=[...document.querySelectorAll('.drawer,.lpanel')].filter(x=>!x.hidden).map(x=>x.id);if(open&&id==='finder')findSoon();try{localStorage.setItem(PANEL_KEY,JSON.stringify(panelsOpen))}catch(e){}}
 {const keep=panelsOpen.slice();document.querySelectorAll('.drawer,.lpanel').forEach(el=>showPanel(el.id,keep.includes(el.id)))}
-document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;showPanel(id,open);
+document.querySelectorAll('[data-drawer],#bulkBtn').forEach(b=>b.addEventListener('click',()=>{const id=b.getAttribute('aria-controls'),el=document.getElementById(id),open=el.hidden;if(open&&b.dataset.feature&&!gate(b.dataset.feature))return;showPanel(id,open);
  if(open&&b.dataset.drawer)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
 document.querySelectorAll('[data-drawer-close]').forEach(b=>b.addEventListener('click',()=>{const d=b.closest('.drawer');showPanel(d.id,false);const t=document.querySelector(`[aria-controls="${d.id}"]`);if(t){t.focus({preventScroll:true});t.scrollIntoView({block:'nearest'})}}));
 $('#secOpen').onclick=()=>secs.forEach(o=>setSec(o,true));
@@ -1111,5 +1115,7 @@ try{if(localStorage.getItem(VIEW_KEY)==='3d')setView(true)}catch(e){}
 if(window.TowTour){const tour=TowTour({reveal:el=>openSec(el),noTrailer:()=>noTr(),panels:()=>panelsOpen.slice(),
   restorePanels:L=>{if(L)document.querySelectorAll('.drawer,.lpanel').forEach(el=>{if(!el.hidden!==L.includes(el.id))showPanel(el.id,L.includes(el.id))})}});
  $('#tourBtn').onclick=()=>tour.start();if(firstRun)setTimeout(()=>tour.offer(),900)}
+// account and plan: the profile button at the top right and the account page (js/account.js)
+if(window.TowAccount)TowAccount.mount({flash});
 boot.hidden = true;
 })();

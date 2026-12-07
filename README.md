@@ -137,3 +137,36 @@ logos by recolouring the light ones; the current dark logos are supplied artwork
 If a new header or mark file has a different shape, update the `width`/`height` attributes on its `<img>` tags in
 `index.html` (they only reserve space while the image loads). The PDF reads the images from the page, so it follows
 automatically.
+
+## Accounts and plans
+
+The profile button at the top right opens the account page (also at `#account`): name and company, sign-in, plan and
+license key, and backups. Everything is set in `js/config.js`. Until it's filled in, the profile is kept on the device
+and sign-in is hidden. The offline file always works that way.
+
+| | Free | Pro (one-time) | Enterprise (one-time) |
+|---|---|---|---|
+| Planner, 2D load plan, ratings and warnings, leveling, rigging, route, rentals, checklists, PDF | ✓ | ✓ | ✓ |
+| Saved trailers | 3 | Unlimited | Unlimited |
+| Scale tickets | 3, typed in | Unlimited, read from a photo | Unlimited, read from a photo |
+| 3D view, ideal-setup finder, cloud backup | | ✓ | ✓ |
+| Devices per license | This one | 3 | 5 or more |
+| Company name on PDF reports; shared fleet library (planned) | | | ✓ |
+
+The table lives in `FEATURES` in `js/account.js`; features check it with `TowAccount.can('3d')` and the like.
+**`enforcePlans: false` is preview mode:** everything stays unlocked and PRO badges only show what will be paid.
+Set it to `true` once checkout works.
+
+**Sign-in (Supabase)**
+1. Create a project at supabase.com. In SQL Editor, run `supabase/schema.sql` (profiles table and the private `backups` bucket, both limited to each person's own data).
+2. Authentication → URL Configuration: set Site URL to the site address, and add it under Redirect URLs.
+3. Optional: Authentication → Providers → Google, then set `googleSignIn: true`.
+4. Project Settings → API: copy the Project URL and the **anon public** key into `supabaseUrl` and `supabaseAnonKey`. Never put the service-role key in this file.
+
+**Payments (Lemon Squeezy)**
+1. Create two products, Pro and Enterprise, as single payments with **license keys** turned on (activation limit 3 for Pro, 5 or more for Enterprise).
+2. Put each product's checkout link in `proCheckoutUrl` and `enterpriseCheckoutUrl`. Put the product IDs in `proProductIds` and `enterpriseProductIds`, and your store ID in `storeId`.
+3. Buyers paste the key from their receipt on the account page. The page checks the key with Lemon Squeezy's license API and saves it to their profile, so signing in on another device unlocks that device too.
+
+Plan checks run in the browser, which suits a one-time unlock but someone determined could get around them. Anything
+that must be secure, such as a shared company library, needs server-side checks (Supabase row rules or an edge function).

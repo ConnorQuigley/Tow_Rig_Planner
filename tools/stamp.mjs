@@ -19,6 +19,8 @@ tag('href', 'css/styles.css');
 tag('src', 'js/db.js');
 tag('src', 'js/plan3d.js');
 tag('src', 'js/tickets.js');
+tag('src', 'js/config.js');
+tag('src', 'js/account.js');
 tag('src', 'js/tour.js');
 tag('src', 'js/app.js');
 // brand artwork (img/brand/): replace a file there and re-run this to make browsers fetch the new one

@@ -25,6 +25,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   }
 
 const $=s=>document.querySelector(s);
+// plan check (js/account.js): true when the feature can be used, else opens the plans and returns false
+function gate(f){const A=window.TowAccount;if(!A||A.can(f))return true;A.upsell(f);return false}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
