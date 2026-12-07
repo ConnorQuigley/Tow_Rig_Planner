@@ -14,6 +14,8 @@ No account and no backend. The app is a static site: the vehicle library lives i
 
 Opening `index.html` straight from disk won't work: browsers block loading the database file from a `file://` page. Use `npm start` or the offline file.
 
+**Tests.** `npm test` runs the unit tests for the weight and rating maths (tongue weight, axle loads, payload, GVWR, GCWR, hitch and tow ratings, weight distribution, trailer level) with Node's built-in test runner. GitHub Actions runs the tests and `npm run build` on every pull request and push to `main`, and fails if the build changes any committed file.
+
 On a phone, open the hosted link in Safari or Chrome. File previewers (iPhone Files, most Android viewers) show HTML without running it, so the lists come up empty.
 
 ## Features
@@ -68,6 +70,8 @@ tools/import-trailers.mjs      Converts data/trailer-library.xlsx into db/seed_t
 tools/build-offline.mjs        Builds the offline file with everything inlined
 tools/stamp.mjs                Adds content-hash version tags to the asset links in index.html
 tools/serve.mjs                Local static server
+test/                          Unit tests (npm test); load-calculations.mjs runs js/app/03-calculations.js in a Node sandbox
+.github/workflows/ci.yml       Runs the tests and the build on pull requests and pushes to main
 img/brand/                     Logos and app icons (see Branding below)
 manifest.webmanifest           Web-app manifest: name and icons for Android / installed-app home screens
 vendor/                        sql.js 1.10.3, jsPDF 2.5.1 and three.js r159 and Tesseract.js 5.1.1 with its English model (with their licenses); three.js and Tesseract load only when first used
