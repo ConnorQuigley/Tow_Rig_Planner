@@ -1845,6 +1845,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = true;
+      renderer.localClippingEnabled = true; // SUVs and vans: the cargo area is drawn see-through
       renderer.shadowMap.type = T.PCFSoftShadowMap;
       const cv = renderer.domElement;
       cv.className = 'p3-canvas';
@@ -1920,13 +1921,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (roof) blk(parent, x0, x1, y1 - .06, y1, z0, z1, mat(tint, { op: op * .6 }));
       edges(parent, x0, x1, y0, y1, z0, z1);
     }
-    const tireM = () => mat(0x111416, { rough: .9 }), hubM = () => mat(0x9aa4ab, { metal: .6, rough: .35 });
-    function wheel(parent, x, z, r, w) {
-      const tg = new T.CylinderGeometry(r, r, w, 28); tg.rotateX(Math.PI / 2);
-      const tire = new T.Mesh(tg, tireM()); tire.position.set(x, r, z); tire.castShadow = true; parent.add(tire);
-      const hg = new T.CylinderGeometry(r * .55, r * .55, w + .04, 20); hg.rotateX(Math.PI / 2);
-      const hub = new T.Mesh(hg, hubM()); hub.position.set(x, r, z); parent.add(hub);
-    }
     function label(text, sub, color = '#ffffff', bg = 'rgba(16,19,21,.78)') {
       const c = document.createElement('canvas'), k = 2, fs = 26 * k, pad = 10 * k;
       const x = c.getContext('2d');
@@ -1947,135 +1941,348 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       o.traverse((n) => { if (n.geometry) n.geometry.dispose(); if (n.material) { if (n.material.map) n.material.map.dispose(); n.material.dispose(); } });
     }
 
+    // ---------- shaped parts ----------
+    // Side-view outline (x along the rig, y up), traced counter-clockwise: along the bottom front to back, up the rear,
+    // along the top back to front, down the nose. ['arc', cx, cy, r, yLine] cuts a wheel arch into the bottom edge;
+    // ['c', cx, cy, r, a0, a1, cw] is a rounded corner (counter-clockwise unless cw).
+    function shp(path) {
+      const s = new T.Shape(); let first = true;
+      const go = (x, y) => { if (first) { s.moveTo(x, y); first = false; } else s.lineTo(x, y); };
+      for (const p of path) {
+        if (p[0] === 'arc') { const [, cx, cy, r, yl] = p; if (cy + r <= yl) continue; const a = Math.asin(Math.max(-1, Math.min(1, (yl - cy) / r))); go(cx - r * Math.cos(a), yl); s.absarc(cx, cy, r, Math.PI - a, a, true); }
+        else if (p[0] === 'c') { const [, cx, cy, r, a0, a1, cw] = p; go(cx + r * Math.cos(a0), cy + r * Math.sin(a0)); s.absarc(cx, cy, r, a0, a1, !!cw); }
+        else go(p[0], p[1]);
+      }
+      return s;
+    }
+    // extrude a side outline across z0..z1 with softly rounded edges
+    function ext(parent, shape, z0, z1, m, bev = .05, shadow = true) {
+      const d = z1 - z0 - 2 * bev; if (d <= .001) return null;
+      const geo = new T.ExtrudeGeometry(shape, { depth: d, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 2, curveSegments: 14 });
+      const me = new T.Mesh(geo, m); me.position.z = z0 + bev; me.castShadow = shadow && !m.transparent; me.receiveShadow = !m.transparent; parent.add(me); return me;
+    }
+    // extrude a top-view outline ([x, z] points) upward from y0 to y1
+    function extY(parent, pts, y0, y1, m) {
+      const s = new T.Shape(); pts.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z)));
+      const geo = new T.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
+      const me = new T.Mesh(geo, m); me.position.y = y0; me.castShadow = !m.transparent; parent.add(me); return me;
+    }
+    function outline(parent, me, color = 0xdfe6ea, op = .5) {
+      if (!me) return; const l = new T.LineSegments(new T.EdgesGeometry(me.geometry, 28), new T.LineBasicMaterial({ color, transparent: true, opacity: op }));
+      l.position.copy(me.position); l.rotation.copy(me.rotation); parent.add(l);
+    }
+    function cyl(parent, r0, r1, len, m, axis, x, y, z, seg = 18) {
+      const geo = new T.CylinderGeometry(r0, r1, len, seg); if (axis === 'x') geo.rotateZ(Math.PI / 2); else if (axis === 'z') geo.rotateX(Math.PI / 2);
+      const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = !m.transparent; parent.add(me); return me;
+    }
+    // a frame of square bars along the 12 edges of a box (corner posts and rails of a box body or enclosed trailer)
+    function bars(parent, x0, x1, y0, y1, z0, z1, m, t = .1) {
+      for (const y of [y0, y1 - t]) { blk(parent, x0, x1, y, y + t, z0, z0 + t, m); blk(parent, x0, x1, y, y + t, z1 - t, z1, m); blk(parent, x0, x0 + t, y, y + t, z0, z1, m); blk(parent, x1 - t, x1, y, y + t, z0, z1, m); }
+      for (const x of [x0, x1 - t]) for (const z of [z0, z1 - t]) blk(parent, x, x + t, y0, y1, z, z + t, m);
+    }
+    const lampM = (c, e) => new T.MeshStandardMaterial({ color: c, emissive: e, roughness: .25, metalness: .1 });
+    const tireM = () => mat(0x15181a, { rough: .92 });
+    // a wheel: tyre with rounded shoulders, a rim with spokes and a hub; dish = dually / commercial deep-dish
+    function wheel(parent, x, z, r, w, o = {}) {
+      const g0 = new T.Group(); g0.position.set(x, r, z); parent.add(g0);
+      const out = z >= 0 ? 1 : -1, sw = Math.min(w * .22, r * .2);
+      const pts = [[r * .66, -w / 2], [r * .9, -w / 2], [r, -w / 2 + sw], [r, w / 2 - sw], [r * .9, w / 2], [r * .66, w / 2]].map(([a, b]) => new T.Vector2(a, b));
+      const tg = new T.LatheGeometry(pts, 36); tg.rotateX(Math.PI / 2);
+      const tm = tireM(); tm.side = T.DoubleSide;
+      const tire = new T.Mesh(tg, tm); tire.castShadow = true; g0.add(tire);
+      const rimM = mat(o.rim ?? 0xb9c1c7, { metal: o.paintRim ? .2 : .75, rough: o.paintRim ? .5 : .3 });
+      const face = out * w * (o.dish ? .2 : .44);
+      const rim = cyl(g0, r * .67, r * .67, w * .9, mat(0x2a2f33, { rough: .6 }), 'z', 0, 0, 0, 28);
+      rim.castShadow = false;
+      cyl(g0, r * .63, r * .63, .05, rimM, 'z', 0, 0, face, 28);
+      const n = o.spokes || 6;
+      for (let i = 0; i < n; i++) { const sp = new T.Mesh(new T.BoxGeometry(r * .5, r * .11, .07), rimM); const a = i * 2 * Math.PI / n; sp.position.set(Math.cos(a) * r * .3, Math.sin(a) * r * .3, face + out * .03); sp.rotation.z = a; g0.add(sp); }
+      cyl(g0, r * .17, r * .2, .12, mat(0xd8dee2, { metal: .9, rough: .2 }), 'z', 0, 0, face + out * .06, 16);
+      if (o.dish) cyl(g0, r * .2, r * .36, w * .5, rimM, 'z', 0, 0, out * w * .45, 16); // dually / commercial hub
+      return g0;
+    }
+
     // ---------- the rig ----------
+    // each kind of tow vehicle gets its own paint and wheels so the types read at a glance
+    const PAINT = { mid: 0xb0392f, half: 0x2f62a8, hd: 0xe8ecef, drw: 0x8f99a1, cuv: 0xc7cdd2, msuv: 0x4c7a5b, bof: 0x3a4757, van: 0xf2f4f5, com: 0xf0f2f3 };
+    const RIMS = { mid: [0x2b3035, 6], half: [0xd8dee2, 6], hd: [0xb9c1c7, 8], drw: [0xd8dee2, 8], cuv: [0xc9d0d5, 10], msuv: [0x5b646b, 5], bof: [0x24292d, 6], van: [0x8d969c, 5], com: [0xe9ecee, 10] };
     function buildRig(c) {
       const { S } = api.state(), t = S.truck, r = S.trailer, g = c.g;
       dispose(rig); rig.clear(); band = null; pivot = null; trlItems = null;
       spec = truckSpec(t, g, api);
-      const P = spec, paint = mat(0xe6eaed, { rough: .45, metal: .15 }), trim = mat(0x3a4247, { rough: .7 }), glass = mat(0x24343e, { rough: .15, metal: .4 });
-      const hb = P.hb, wz = hb - .45, ww = t.drw ? .75 : .85, low = P.wr * .75;
-      // wheels
-      wheel(rig, 0, -wz, P.wr, ww); wheel(rig, 0, wz, P.wr, ww);
-      wheel(rig, g.WB, -wz, P.wr, ww); wheel(rig, g.WB, wz, P.wr, ww);
-      if (t.drw) { wheel(rig, g.WB, -wz - .8, P.wr, ww); wheel(rig, g.WB, wz + .8, P.wr, ww); }
-      // lower body panels get a wheel arch at each axle (so the tyres show), with a dark wheel-well liner behind the tyre
-      const aw = P.wr + .3, aTop = P.wr * 2 + .2, liner = mat(0x15191c, { rough: .9 }), inner = Math.max(.2, wz - ww / 2 - .02);
-      const body = (x0, x1, y0, y1, z0, z1, m) => {
-        if (y0 >= aTop) return blk(rig, x0, x1, y0, y1, z0, z1, m);
-        let x = x0;
-        for (const ax of [0, g.WB]) {
-          const a0 = ax - aw, a1 = ax + aw;
-          if (a1 <= x || a0 >= x1) continue;
-          if (a0 > x) blk(rig, x, a0, y0, y1, z0, z1, m);
-          const c0 = Math.max(x, a0), c1 = Math.min(x1, a1);
-          if (y1 > aTop) blk(rig, c0, c1, aTop, y1, z0, z1, m);
-          blk(rig, c0, c1, y0, Math.min(y1, aTop), -inner, inner, liner, false);
-          x = c1;
-        }
-        if (x < x1) blk(rig, x, x1, y0, y1, z0, z1, m);
+      const P = spec, cat = t.cat, nm = String(t.name || t.model || ''), hiRoof = /Transit|Sprinter|ProMaster/.test(nm);
+      const paint = mat(P.box && !P.com ? 0xf2f4f5 : PAINT[cat] ?? 0xe6eaed, { rough: .32, metal: .35 });
+      const trim = mat(0x262b2f, { rough: .75 }), chrome = mat(0xd8dee2, { rough: .18, metal: .9 }), glass = mat(0x18232b, { rough: .06, metal: .55 });
+      const lamp = lampM(0xfff4d6, 0x6d6040), red = lampM(0xc0261c, 0x4a0805), amber = lampM(0xf0a630, 0x5a3a05);
+      const hb = P.hb, wr = P.wr, WB = g.WB, F = g.truckFront, tail = g.tail;
+      const tow = ['hd', 'drw', 'com'].includes(cat) || P.split, bright = ['half', 'hd', 'drw', 'com'].includes(cat);
+      const bumpM = bright ? chrome : trim;
+      // wheels: duals on the rear of a dually, deep-dish commercial wheels
+      const [rimC, spokes] = RIMS[cat] || [0xb9c1c7, 6], wo = { rim: rimC, spokes, paintRim: cat === 'com' || cat === 'van' };
+      const ww = t.drw ? .72 : P.com ? .85 : .8, wz = hb - (t.drw ? .45 : .4);
+      for (const k of [-1, 1]) {
+        wheel(rig, 0, k * wz, wr, ww, { ...wo, dish: P.com || t.drw });
+        if (t.drw) { wheel(rig, WB, k * wz, wr, ww, { ...wo, dish: true }); wheel(rig, WB, k * (wz + .78), wr, ww, { ...wo, dish: true }); }
+        else wheel(rig, WB, k * wz, wr, ww, { ...wo, dish: P.com });
+      }
+      const yb = wr * (cat === 'cuv' ? .62 : .72), ar = wr + .24;
+      const arches = (x0, x1) => [0, WB].filter((a) => a - ar > x0 + .1 && a + ar < x1 - .1).map((a) => ['arc', a, wr, ar, yb]);
+      const H = Math.min(P.hood * (cat === 'hd' || cat === 'drw' ? 1.06 : 1), P.roof - 1.4), R = P.roof;
+      const wsK = P.split ? (t.coe ? 0 : P.com ? .38 : .62) : ({ cuv: 1.2, msuv: .95, bof: .72, van: .7, mid: .62, half: .58, hd: .5, drw: .5 })[cat] ?? .6;
+      // the cab / body side: hood, windshield and roof, with the wheel arches cut out
+      const cabPath = (x1, rear, roofTop = R) => {
+        const wsTop = P.cabF + (Math.min(roofTop, H + 3.1) - H) * wsK, nr = cat === 'cuv' ? .5 : P.com || bright ? .22 : .38;
+        const p = [[F + .25, yb], ...arches(F, x1), [x1, yb], ...rear];
+        if (hiRoof && P.encl && roofTop > H + 3.1) p.push([wsTop + 1.7, roofTop], [wsTop + .3, H + 3.05]);
+        else p.push([wsTop + .35, roofTop], [wsTop, roofTop - .08]);
+        p.push([P.cabF - .05, H + .12], [F + nr + .5, H], ['c', F + nr, H - nr, nr, Math.PI / 2, Math.PI], [F, yb + .35]);
+        return { path: p, wsTop: Math.min(wsTop, x1 - .5) };
       };
-      const front = g.truckFront, tail = g.tail;
-      blk(rig, front - .25, front + .1, .9, 1.7, -hb + .1, hb - .1, trim); // front bumper
+      // glass from the windshield back to x1, above the belt line
+      const greenhouse = (wsTop, x1, rearSlope = 0) => {
+        const C = [P.cabF - .05, H + .12], W = [wsTop, Math.min(R, H + 3.1) - .08], yB = H + .3, yT = Math.min(R, H + 3.1) - .16;
+        const xs = (y) => C[0] + (y - C[1]) / (W[1] - C[1]) * (W[0] - C[0]) - .05;
+        return shp([[xs(yB), yB], [x1 + .02 - rearSlope, yB], [x1 + .02 - rearSlope * .2, yT - .15], [x1 - .2, yT], [xs(yT), yT]]);
+      };
+      const side = (x, y0, y1, w = .22, m = paint) => { for (const k of [-1, 1]) blk(rig, x - w / 2, x + w / 2, y0, y1, k > 0 ? hb : -hb - .03, k > 0 ? hb + .03 : -hb, m, false); };
+      const seam = (x, y0, y1) => { for (const k of [-1, 1]) blk(rig, x - .015, x + .015, y0, y1, k > 0 ? hb - .005 : -hb - .012, k > 0 ? hb + .012 : -hb + .005, trim, false); };
+      const handle = (x, y) => { for (const k of [-1, 1]) blk(rig, x - .3, x, y - .05, y + .05, k > 0 ? hb : -hb - .05, k > 0 ? hb + .05 : -hb, bumpM, false); };
+      const mirrors = (x, y) => { const reach = tow ? .8 : .42, h = tow ? .85 : .5; for (const k of [-1, 1]) { blk(rig, x, x + .45, y, y + h, k > 0 ? hb + .08 : -hb - reach, k > 0 ? hb + reach : -hb - .08, cat === 'bof' || cat === 'mid' || tow ? trim : paint); blk(rig, x + .1, x + .3, y + h * .4, y + h * .55, k > 0 ? hb - .05 : -hb - .1, k > 0 ? hb + .1 : -hb + .05, trim); } };
+      const front = (x, yTop, wide) => {
+        const gh = wide ? .62 : .5;
+        blk(rig, x - .05, x + .06, yb + .55, yTop - (wide ? .12 : .3), -hb * gh, hb * gh, mat(0x15191c, { rough: .5, metal: .4 })); // grille
+        if (bright) bars(rig, x - .08, x + .02, yb + .5, yTop - (wide ? .08 : .25), -hb * gh - .06, hb * gh + .06, chrome, .08);
+        for (const k of [-1, 1]) blk(rig, x - .03, x + .07, yTop - .72, yTop - .3, k > 0 ? hb * (gh + .04) : -hb + .14, k > 0 ? hb - .14 : -hb * (gh + .04), lamp, false);
+        blk(rig, x - .32, x + .12, wr * .55, wr * 1.12, -hb + .08, hb - .08, bumpM); // bumper
+      };
+      const tails = (x, y0, y1) => { for (const k of [-1, 1]) blk(rig, x - .02, x + .1, y0, y1, k > 0 ? hb - .38 : -hb + .02, k > 0 ? hb - .02 : -hb + .38, red, false); };
+      const steps = (x0, x1) => { for (const k of [-1, 1]) blk(rig, x0, x1, yb - .34, yb - .2, k > 0 ? hb - .3 : -hb - .14, k > 0 ? hb + .14 : -hb + .3, trim); };
       if (P.split) {
-        // frame rails under the cab and body
-        blk(rig, P.cabB - .6, tail + .1, P.wr - .2, P.wr + .35, -1.5, -1.1, trim); blk(rig, P.cabB - .6, tail + .1, P.wr - .2, P.wr + .35, 1.1, 1.5, trim);
-        if (t.coe) { body(front, P.cabB, low, P.roof * .55, -hb, hb, paint); blk(rig, front, P.cabB, P.roof * .55, P.roof - .3, -hb + .1, hb - .1, glass); blk(rig, front + .3, P.cabB, P.roof - .3, P.roof, -hb + .1, hb - .1, paint); }
-        else {
-          body(front, P.cabF, low, P.hood, -hb + .25, hb - .25, paint); // hood
-          body(P.cabF, P.cabB, low, P.hood + .2, -hb, hb, paint);
-          blk(rig, P.cabF + .25, P.cabB, P.hood + .2, P.roof - .25, -hb + .12, hb - .12, glass);
-          blk(rig, P.cabF + .35, P.cabB, P.roof - .25, P.roof, -hb + .12, hb - .12, paint);
+        // chassis cab, box truck or cab-over: a separate cab and body on one frame
+        blk(rig, P.cabB - .6, tail + .1, wr - .2, wr + .35, -1.5, -1.1, trim); blk(rig, P.cabB - .6, tail + .1, wr - .2, wr + .35, 1.1, 1.5, trim);
+        let wsTop;
+        if (t.coe) {
+          const p = [[F + .15, yb], ...arches(F, P.cabB), [P.cabB, yb], [P.cabB, R - .2], ['c', P.cabB - .2, R - .2, .2, 0, Math.PI / 2], [F + .4, R], ['c', F + .4, R - .4, .4, Math.PI / 2, Math.PI], [F, yb + .25]];
+          ext(rig, shp(p), -hb, hb, paint, .08);
+          const yW = R * .52;
+          ext(rig, shp([[F - .03, yW], [F + 2.6, yW], [F + 2.6, R - .18], [F + .4, R - .18], [F - .03, R - .55]]), -hb - .012, hb + .012, glass, 0);
+          blk(rig, F - .05, F + .05, yb + .5, yW - .25, -hb * .6, hb * .6, mat(0x15191c, { rough: .5, metal: .4 }));
+          for (const k of [-1, 1]) blk(rig, F - .04, F + .06, yb + .6, yb + 1.05, k > 0 ? hb * .65 : -hb + .15, k > 0 ? hb - .15 : -hb * .65, lamp, false);
+          blk(rig, F - .3, F + .1, wr * .55, wr * 1.1, -hb + .05, hb - .05, trim);
+          mirrors(F + .1, R * .55); seam(F + 2.8, yb + .3, R - .2); handle(F + 2.6, R * .48);
+          wsTop = F + .6;
+        } else {
+          const cp = cabPath(P.cabB, [[P.cabB, R - .2], ['c', P.cabB - .2, R - .2, .2, 0, Math.PI / 2]]);
+          ext(rig, shp(cp.path), -hb, hb, paint, .08); wsTop = cp.wsTop;
+          ext(rig, greenhouse(wsTop, P.cabB - .35), -hb - .012, hb + .012, glass, 0);
+          front(F, H, P.com); mirrors(P.cabF + .15, H + .3); seam(P.cabB - .4, yb + .3, R - .2); handle(P.cabB - .55, H + .05);
+          if (P.cabB - wsTop > 4.2) side((wsTop + P.cabB) / 2, H + .3, R - .16);
+          steps(Math.max(wr + .3, P.cabF), P.cabB - .3);
         }
         const bw = g.bedW / 2 + (P.box ? 2 : 1) / 12;
         blk(rig, g.bedFront - .1, tail + .2, P.floor - .3, P.floor, -bw, bw, mat(0x4a5258)); // body floor
         if (P.box) {
-          const over = g.bedFront < P.cabB - .3;
-          glassBox(rig, g.bedFront - .15, tail + .2, P.floor, P.boxTop, -bw, bw, 0xe6eaed, .16);
-          if (over) blk(rig, g.bedFront - .1, P.cabB, P.roof + .05, P.roof + .3, -g.bedW / 2, g.bedW / 2, mat(0x6a747b)); // over-cab "attic" floor
+          const over = g.bedFront < P.cabB - .3, alu = mat(0xc9d0d5, { metal: .6, rough: .35 });
+          glassBox(rig, g.bedFront - .15, tail + .2, P.floor, P.boxTop, -bw, bw, 0xeef1f3, .2);
+          bars(rig, g.bedFront - .2, tail + .25, P.floor - .05, P.boxTop + .05, -bw - .05, bw + .05, alu, .12);
+          for (let y = P.floor + .9; y < P.boxTop - .3; y += .9) blk(rig, tail + .2, tail + .24, y, y + .05, -bw + .1, bw - .1, alu, false); // roll-up door slats
+          blk(rig, g.bedFront - .2, tail + .25, P.floor - .1, P.floor + .25, -bw - .07, -bw - .02, alu, false); blk(rig, g.bedFront - .2, tail + .25, P.floor - .1, P.floor + .25, bw + .02, bw + .07, alu, false); // rub rails
+          for (const k of [-1, 1]) { blk(rig, tail + .2, tail + .3, P.floor + .3, P.floor + 1.1, k > 0 ? bw - .3 : -bw + .05, k > 0 ? bw - .05 : -bw + .3, red, false); blk(rig, g.bedFront, g.bedFront + .2, P.boxTop - .3, P.boxTop - .1, k > 0 ? bw : -bw - .04, k > 0 ? bw + .04 : -bw, amber, false); }
+          if (over) blk(rig, g.bedFront - .1, P.cabB, R + .05, R + .3, -g.bedW / 2, g.bedW / 2, mat(0x6a747b)); // over-cab "attic" floor
           blk(rig, tail + .2, tail + .5, P.floor - .5, P.floor - .25, -bw + .2, bw - .2, trim); // rear step
         } else {
           blk(rig, g.bedFront - .1, g.bedFront + .12, P.floor, P.floor + 2.6, -bw, bw, mat(0x7b858c, { op: .55 })); // headache rack
+          for (let y = P.floor + .5; y < P.floor + 2.6; y += .5) blk(rig, g.bedFront - .14, g.bedFront - .1, y, y + .08, -bw, bw, mat(0x5b656c, { metal: .5 }), false);
           for (const k of [-1, 1]) blk(rig, g.bedFront, tail + .2, P.floor, P.floor + .25, k * bw - .08, k * bw + .08, mat(0x7b858c)); // stake-pocket rails
+          tails(tail + .2, P.floor - .3, P.floor);
+        }
+        if (P.com) {
+          cyl(rig, .55, .55, 2.2, chrome, 'x', P.cabB + 1.4, wr + .25, -hb + .55); // fuel tank
+          if (!P.box) cyl(rig, .2, .2, R + .8 - wr, chrome, 'y', P.cabB + .25, (R + .8 + wr) / 2, hb - .5); // exhaust stack
         }
       } else if (P.encl) {
-        // SUV or van: one body; the cargo area behind the seats is drawn see-through so the load shows
-        const cargoF = g.bedLen > 0 ? g.bedFront : tail - 1;
-        body(front, P.cabF + .6, low, P.hood, -hb + .2, hb - .2, paint);
-        body(P.cabF, tail + .2, low, P.floor, -hb, hb, paint);
-        blk(rig, P.cabF + .6, cargoF, P.floor, P.roof * .6, -hb, hb, paint);
-        blk(rig, P.cabF + .9, cargoF, P.roof * .6, P.roof - .25, -hb + .12, hb - .12, glass);
-        blk(rig, P.cabF + 1.1, cargoF, P.roof - .25, P.roof, -hb + .15, hb - .15, paint);
-        glassBox(rig, cargoF, tail + .2, P.floor, P.roof, -hb + .05, hb - .05, 0xe6eaed, .18);
-        blk(rig, cargoF, tail + .2, P.floor - .02, P.floor, -g.bedW / 2, g.bedW / 2, mat(0x384046), false);
+        // SUV or van: one body; behind the seats it's see-through so the load shows
+        const cargoF = g.bedLen > 0 ? g.bedFront : tail - 1, x1 = tail + .15, rr = cat === 'bof' ? .25 : .4;
+        const rear = cat === 'cuv' ? [[x1, yb + .3], [x1 + .02, H + .2], ['c', tail - 1.5, R - .4, .4, Math.PI / 6, Math.PI / 2]]
+          : cat === 'msuv' ? [[x1, yb + .3], [x1, R - .55], ['c', tail - .55, R - .3, .3, Math.PI / 5, Math.PI / 2]]
+          : [[x1, yb + .3], [x1, R - rr], ['c', x1 - rr, R - rr, rr, 0, Math.PI / 2]];
+        const cp = cabPath(x1, rear);
+        const clipF = [new T.Plane(new T.Vector3(-1, 0, 0), cargoF)], clipR = [new T.Plane(new T.Vector3(1, 0, 0), -cargoF)];
+        const solid = paint.clone(); solid.clippingPlanes = clipF; solid.clipShadows = true;
+        const see = mat(PAINT[cat] ?? 0xe6eaed, { op: .16 }); see.clippingPlanes = clipR;
+        const shape = shp(cp.path);
+        ext(rig, shape, -hb, hb, solid, .1); ext(rig, shape, -hb, hb, see, .1);
+        const gl = glass.clone(); gl.clippingPlanes = clipF;
+        const glassEnd = cat === 'van' ? Math.min(cargoF, cp.wsTop + 2.6) : tail - (cat === 'cuv' ? 1.3 : .5);
+        ext(rig, greenhouse(cp.wsTop, glassEnd, cat === 'cuv' ? .9 : 0), -hb - .012, hb + .012, gl, 0);
+        if (cat !== 'van') { const bp = cp.wsTop + 2.7; if (bp < cargoF - .2) side(bp, H + .3, R - .16); }
+        if (cat === 'van') { const bp = cp.wsTop + 2.6; if (bp < cargoF) side(bp + .1, H + .3, R - .16, .3); }
+        front(F, H, cat === 'van' && !hiRoof); mirrors(P.cabF + .1, H + .3); seam(P.cabF + .2, yb + .35, H + .25); handle(P.cabF + 2.2, H + .05);
+        if (cat === 'msuv' || cat === 'bof') { for (const k of [-1, 1]) blk(rig, cp.wsTop + .6, tail - .7, R, R + .14, k > 0 ? hb - .45 : -hb + .3, k > 0 ? hb - .3 : -hb + .45, trim); steps(wr + .35, WB - wr - .35); }
+        tails(x1 - .02, cat === 'van' ? R * .45 : yb + 1.1, cat === 'van' ? R * .7 : yb + 1.75);
+        blk(rig, x1 - .1, x1 + .2, wr * .5, wr * 1.05, -hb + .1, hb - .1, bumpM); // rear bumper
+        blk(rig, cargoF, tail + .1, P.floor - .02, P.floor, -g.bedW / 2, g.bedW / 2, mat(0x384046), false);
       } else {
-        // pickup: hood, cab, then an open bed with wheel wells
-        body(front, P.cabF, low, P.hood, -hb + .2, hb - .2, paint);
-        body(P.cabF, P.cabB, low, P.hood + .1, -hb, hb, paint);
-        blk(rig, P.cabF + .3, P.cabB, P.hood + .1, P.roof - .25, -hb + .15, hb - .15, glass);
-        blk(rig, P.cabF + .55, P.cabB, P.roof - .25, P.roof, -hb + .15, hb - .15, paint);
+        // pickup: hood and cab, then an open bed with wheel arches, fender flares on a dually
+        const cp = cabPath(P.cabB, [[P.cabB, R - .18], ['c', P.cabB - .18, R - .18, .18, 0, Math.PI / 2]]);
+        ext(rig, shp(cp.path), -hb, hb, paint, .08);
+        ext(rig, greenhouse(cp.wsTop, P.cabB - .3), -hb - .012, hb + .012, glass, 0);
+        side(P.cabB - .2, H + .3, R - .16, .4);
+        blk(rig, P.cabB - .02, P.cabB + .03, H + .45, R - .32, -hb + .5, hb - .5, glass, false); // rear window
+        const crew = P.cabB - cp.wsTop > 4.4, bpx = crew ? (cp.wsTop + P.cabB) / 2 + .2 : P.cabB - .45;
+        if (crew) side(bpx, H + .3, R - .16);
+        seam(P.cabF + .25, yb + .35, H + .25); seam(bpx + .12, yb + .35, H + .25); if (crew) seam(P.cabB - .3, yb + .35, H + .25);
+        handle(bpx - .2, H + .02); if (crew) handle(P.cabB - .5, H + .02);
+        front(F, H, cat === 'hd' || cat === 'drw'); mirrors(P.cabF + .15, H + .3);
+        if (cat !== 'mid') steps(wr + .3, Math.min(P.cabB, WB - ar) - .1);
         if (g.bedLen > 0) {
-          const bw = g.bedW / 2, top = P.floor + P.wall;
-          body(g.bedFront - .1, tail + .1, low, P.floor, -hb, hb, paint);
+          const bw = g.bedW / 2, top = P.floor + P.wall, bf = g.bedFront - .1, bt = tail + .1;
+          const bedSide = shp([[bf, yb], ['arc', WB, wr, ar, yb], [bt, yb], [bt, top], [bf, top]]);
+          ext(rig, bedSide, bw, Math.max(hb, bw + .12), paint, .04); ext(rig, bedSide, -Math.max(hb, bw + .12), -bw, paint, .04);
+          for (const k of [-1, 1]) blk(rig, bf, bt, top, top + .06, k > 0 ? bw - .02 : -Math.max(hb, bw + .12), k > 0 ? Math.max(hb, bw + .12) : -bw + .02, trim, false); // bed-rail caps
           blk(rig, g.bedFront, tail, P.floor - .02, P.floor, -bw, bw, mat(0x30373c), false);
-          for (const k of [-1, 1]) blk(rig, g.bedFront - .1, tail + .1, P.floor, top, k > 0 ? bw : -hb, k > 0 ? hb : -bw, paint);
+          for (let z = -bw + .3; z < bw; z += .42) blk(rig, g.bedFront, tail, P.floor, P.floor + .035, z - .05, z + .05, mat(0x252b2f), false); // corrugation
           blk(rig, g.bedFront - .15, g.bedFront, P.floor, top, -bw, bw, paint);
-          blk(rig, tail, tail + .15, P.floor, top - .05, -bw, bw, paint); // tailgate
+          blk(rig, tail, tail + .15, P.floor, top - .05, -bw, bw, paint); blk(rig, tail + .15, tail + .18, top - .45, top - .3, -.4, .4, trim, false); // tailgate, handle
           if (g.wellW < g.bedW - .05) {
-            const a = Math.max(g.bedFront, g.wellX[0]), b = Math.min(tail, g.wellX[1]), d = (g.bedW - g.wellW) / 2;
+            const a = Math.max(g.bedFront, g.wellX[0]), b = Math.min(tail, g.wellX[1]);
             for (const k of [-1, 1]) if (b > a) blk(rig, a, b, P.floor, P.floor + 1, k > 0 ? g.wellW / 2 : -bw, k > 0 ? bw : -g.wellW / 2, mat(0x30373c));
           }
-        } else body(P.cabB, tail + .2, low, P.floor, -hb, hb, paint);
+          tails(tail + .1, P.floor + .4, P.floor + 1.6);
+          if (t.drw) for (const k of [-1, 1]) {
+            const ao = ar + .42, a1 = Math.asin((yb - wr) / ao), a2 = Math.asin((yb - wr) / ar), s = new T.Shape();
+            s.moveTo(WB + ao * Math.cos(a1), yb); s.absarc(WB, wr, ao, a1, Math.PI - a1, false); s.lineTo(WB - ar * Math.cos(a2), yb); s.absarc(WB, wr, ar, Math.PI - a2, a2, true);
+            ext(rig, s, k > 0 ? hb - .1 : -hb - .82, k > 0 ? hb + .82 : -hb + .1, paint, .06);
+          }
+        } else ext(rig, shp([[P.cabB, yb], [tail + .2, yb], [tail + .2, P.floor], [P.cabB, P.floor]]), -hb, hb, paint, .05);
+        blk(rig, tail + .1, tail + .35, wr * .55, wr * 1.05, -hb + .1, hb - .1, bumpM); // rear bumper
       }
-      blk(rig, tail + .1, tail + .3, .9, 1.6, -hb + .1, hb - .1, trim); // rear bumper
       if (g.none) {
         if (g.hitchX > tail + .4) blk(rig, tail + .2, g.hitchX, 1.45, 1.75, -.15, .15, mat(0x9aa4ab, { metal: .5 })); // empty receiver
         tspec = null; staging(g); return;
       }
-      // ---------- trailer ----------
+      buildTrailer(c, r, g, { lamp, red, amber, chrome });
+      staging(g);
+    }
+    // ---------- trailer ----------
+    function buildTrailer(c, r, g, L) {
       tspec = trailerSpec(r, g, api);
       // the trailer body pivots about its axle centre (wheels stay on the road) so it can show the pitch from the level calc
       pivot = new T.Group(); pivot.position.set(g.axleX, tspec.wr, 0); rig.add(pivot);
-      const tgIn = new T.Group(); tgIn.position.set(-g.axleX, -tspec.wr, 0); pivot.add(tgIn);
-      trlItems = new T.Group(); tgIn.add(trlItems);
-      const tg = tgIn, D = tspec.deck, tw = g.tw / 2, steel = mat(0x5b656c, { metal: .4, rough: .5 });
-      const deckM = r.cat === 'util' || r.cat === 'car' || r.cat === 'gn' ? mat(0x8a7356, { rough: .85 }) : mat(0x6d757b, { rough: .7 });
-      blk(tg, g.boxFront, g.boxEnd, D - .25, D, -tw, tw, deckM);
-      blk(tg, g.boxFront, g.boxEnd, D - .55, D - .25, -tw + .3, -tw + .65, steel); blk(tg, g.boxFront, g.boxEnd, D - .55, D - .25, tw - .65, tw - .3, steel);
+      const tg = new T.Group(); tg.position.set(-g.axleX, -tspec.wr, 0); pivot.add(tg);
+      trlItems = new T.Group(); tg.add(trlItems);
+      const D = tspec.deck, tw = g.tw / 2, x0 = g.boxFront, x1 = g.boxEnd, cat = r.cat, nm = String(r.name || ''), dump = /dump/i.test(nm), enc = tspec.env === 'enc';
+      const steel = mat(0x4f585e, { metal: .45, rough: .5 }), galv = mat(0xaab3b9, { metal: .7, rough: .35 }), alu = mat(0xd2d8dc, { metal: .65, rough: .3 });
+      const plate = mat(0x9aa4ab, { metal: .75, rough: .28 }), black = mat(0x22272b, { rough: .6 });
+      const wood = mat(0x9a7b55, { rough: .85 }), frame = cat === 'boat' ? galv : steel;
+      const twr = tspec.wr, inside = tw >= 3.9;
+      // wheels (on the road, outside the pivot) with the rim style of the kind of trailer
       const ax = []; for (let i = 0; i < r.axles; i++) ax.push(g.axleX + (i - (r.axles - 1) / 2) * 2.9);
-      const twz = tw >= 3.9 ? tw - .45 : tw + .4;
-      for (const a of ax) { wheel(rig, a, -twz, tspec.wr, .7); wheel(rig, a, twz, tspec.wr, .7); }
-      if (tw < 3.9 && ax.length) for (const k of [-1, 1]) blk(tg, ax[0] - tspec.wr - .3, ax[ax.length - 1] + tspec.wr + .3, Math.max(D, tspec.wr * 2 + .15), Math.max(D, tspec.wr * 2 + .15) + .08, k * tw + (k > 0 ? 0 : -.85), k * tw + (k > 0 ? .85 : 0), steel); // fenders
+      const twz = inside ? tw - .45 : tw + .4, rim = cat === 'boat' ? { rim: 0xc5ccd1, spokes: 5 } : cat === 'gn' || dump ? { rim: 0x2b3035, spokes: 8, paintRim: true } : { rim: 0xe9ecee, spokes: 5, paintRim: true };
+      for (const a of ax) for (const k of [-1, 1]) wheel(rig, a, k * twz, twr, .68, rim);
+      // frame rails and cross-members
+      for (const k of [-1, 1]) blk(tg, x0, x1, D - .55, D - .2, k * (tw - .65) - .17, k * (tw - .65) + .17, frame);
+      for (let x = x0 + .4; x < x1; x += 2) blk(tg, x, x + .2, D - .45, D - .2, -tw + .3, tw - .3, frame);
+      // deck
+      if (cat !== 'boat') {
+        const dm = dump ? plate : ['util', 'car', 'gn'].includes(cat) && !/alum/i.test(nm) ? wood : mat(0x7d868c, { rough: .7 });
+        blk(tg, x0, x1, D - .2, D, -tw, tw, dm);
+        if (dm === wood) for (let z = -tw + .55; z < tw; z += .55) blk(tg, x0, x1, D - .002, D + .006, z - .015, z + .015, mat(0x6e5536), false);
+      }
+      // fenders over tyres that sit outside the deck
+      if (!inside && ax.length) {
+        const f0 = ax[0] - twr - .35, f1 = ax[ax.length - 1] + twr + .35, Ft = Math.max(twr * 2 + .25, D + .65), rr = .45;
+        const s = shp([[f0, D - .1], [f0, Ft - rr], ['c', f0 + rr, Ft - rr, rr, Math.PI, Math.PI / 2, true], [f1 - rr, Ft], ['c', f1 - rr, Ft - rr, rr, Math.PI / 2, 0, true], [f1, D - .1], [f1 - .1, D - .1], [f1 - .1, Ft - rr], ['c', f1 - rr, Ft - rr, rr - .1, 0, Math.PI / 2], [f0 + rr, Ft - .1], ['c', f0 + rr, Ft - rr, rr - .1, Math.PI / 2, Math.PI], [f0 + .1, D - .1]]);
+        for (const k of [-1, 1]) ext(tg, s, k > 0 ? tw : -tw - .9, k > 0 ? tw + .9 : -tw, cat === 'boat' ? galv : plate, .03);
+      }
+      // hitch
+      const y = tspec.ball;
       if (r.type === 'bp') {
-        // A-frame tongue to the coupler on the ball
-        const y = tspec.ball, len = g.boxFront - g.hitchX;
-        for (const k of [-1, 1]) {
-          const dz = k * (tw - .5), L = Math.hypot(len, dz), m = new T.Mesh(new T.BoxGeometry(L, .3, .25), steel);
-          m.position.set(g.hitchX + len / 2, y, dz / 2); m.rotation.y = -Math.atan2(dz, len); m.castShadow = true; tg.add(m);
-        }
-        blk(tg, g.hitchX - .35, g.hitchX + .5, y - .1, y + .3, -.25, .25, steel);
-        blk(rig, tail + .2, g.hitchX, y - .35, y - .1, -.15, .15, mat(0x9aa4ab, { metal: .5 })); // receiver and ball mount (truck side)
-        if (g.boxFront - g.hitchX > 1.6) blk(tg, g.hitchX + 1.2, g.hitchX + 1.45, .2, y, -.12, .12, steel); // jack
+        const len = x0 - g.hitchX;
+        for (const k of [-1, 1]) { const dz = k * (tw - .5), Ln = Math.hypot(len, dz), m = new T.Mesh(new T.BoxGeometry(Ln, .34, .22), frame); m.position.set(g.hitchX + len / 2, y, dz / 2); m.rotation.y = -Math.atan2(dz, len); m.castShadow = true; tg.add(m); }
+        blk(tg, g.hitchX - .35, g.hitchX + .6, y - .05, y + .32, -.26, .26, frame); // coupler
+        const ball = new T.Mesh(new T.SphereGeometry(.17, 16, 12), L.chrome); ball.position.set(g.hitchX, y - .08, 0); rig.add(ball);
+        blk(rig, g.tail + .2, g.hitchX, y - .4, y - .2, -.15, .15, mat(0x9aa4ab, { metal: .5 })); // receiver and ball mount (truck side)
+        if (len > 1.6) { const xj = g.hitchX + 1.3, zj = (tw - .5) * 1.3 / len; cyl(tg, .12, .12, y + .4, black, 'y', xj, (y + .4) / 2 + .1, zj); blk(tg, xj - .25, xj + .25, .05, .12, zj - .25, zj + .25, black); } // tongue jack
+        if (cat === 'tt' && len > 3) { const xp = Math.max(g.hitchX + 2, x0 - 1.1); for (const k of [-1, 1]) cyl(tg, .42, .42, 1.6, mat(0xf2f4f5, { rough: .4 }), 'y', xp, y + .95, k * .48); blk(tg, xp - 1.4, xp - .7, y + .15, y + .85, -.4, .4, black); } // propane tanks, battery box
       } else {
         // gooseneck / fifth wheel: neck over the truck bed
-        const neckY = Math.max((spec.floor || 3) + 2.1, 4.6), nz = r.type === 'gn' && tspec.env !== 'enc' ? 1.4 : tw;
-        blk(tg, g.hitchX - .6, g.boxFront, neckY - .5, neckY, -nz, nz, r.type === 'gn' && tspec.env !== 'enc' ? steel : deckM);
-        blk(tg, g.boxFront - .3, g.boxFront, D, neckY, -nz, nz, steel);
-        blk(tg, g.hitchX - .3, g.hitchX + .3, (spec.floor || 3) + .3, neckY - .5, -.3, .3, steel); // pin box
-        if (tspec.env === 'enc') glassBox(tg, g.hitchX - .6, g.boxFront, neckY, Math.max(neckY + 3.5, D + tspec.wallH), -tw, tw, 0xe6eaed, .16);
+        const neckY = Math.max((spec.floor || 3) + 2.1, 4.6), gnOpen = r.type === 'gn' && !enc, nz = gnOpen ? 1.4 : tw;
+        if (gnOpen) {
+          const s = shp([[g.hitchX - .6, neckY - .7], [x0 - 1.2, neckY - .7], [x0, D - .2], [x0 + .6, D - .2], [x0 + .6, D], [x0, D], [x0 - .6, neckY], [g.hitchX - .6, neckY]]);
+          for (const k of [-1, 1]) ext(tg, s, k * nz - (k > 0 ? .3 : 0), k * nz + (k > 0 ? 0 : .3), steel, .03);
+          blk(tg, g.hitchX - .6, x0 - .5, neckY - .12, neckY, -nz, nz, plate);
+        } else if (cat !== 'fw') blk(tg, g.hitchX - .6, x0, neckY - .5, neckY, -nz, nz, steel);
+        blk(tg, g.hitchX - .3, g.hitchX + .3, (spec.floor || 3) + .3, neckY - .5, -.3, .3, steel); // pin box / coupler post
+        if (enc && cat !== 'fw' && cat !== 'tt') glassBox(tg, g.hitchX - .6, x0, neckY, Math.max(neckY + 3.5, D + tspec.wallH), -tw, tw, 0xe6eaed, .16);
       }
-      if (tspec.env === 'enc') glassBox(tg, g.boxFront, g.boxEnd, D, D + tspec.wallH, -tw, tw, 0xe6eaed, .15);
-      else if (tspec.wallH > 0) {
-        const wm = mat(0x7b858c, { op: .7 }), h = D + tspec.wallH;
-        for (const k of [-1, 1]) blk(tg, g.boxFront, g.boxEnd, D, h, k * tw - .06, k * tw + .06, wm);
-        blk(tg, g.boxFront, g.boxFront + .12, D, h, -tw, tw, wm);
-        if (/dump/i.test(r.name)) blk(tg, g.boxEnd - .12, g.boxEnd, D, h, -tw, tw, wm);
-      } else if (r.cat === 'car' || r.cat === 'util') {
-        blk(tg, g.boxEnd, g.boxEnd + .15, D, D + (r.cat === 'util' ? 3.2 : .6), -tw + .2, tw - .2, mat(0x7b858c, { op: .6 })); // gate / ramp stub
+      // body by kind
+      const shell = (path, color, op = .18) => { const m = mat(color, { op }), me = ext(tg, shp(path), -tw, tw, m, .12); outline(tg, me, 0xdfe6ea, .45); return me; };
+      const top = D + tspec.wallH;
+      const archesT = ax.map((a) => ['arc', a, twr, twr + .22, D - .3]);
+      if (cat === 'tt' || cat === 'fw') {
+        const bot = D - .3;
+        if (cat === 'fw') {
+          const neckY = Math.max((spec.floor || 3) + 2.1, 4.6), fx = g.hitchX - 1.1, capTop = Math.max(top + .2, neckY + 3.6);
+          shell([[x0, bot], ...(inside ? archesT : []), [x1, bot], [x1, capTop - .6], ['c', x1 - .6, capTop - .6, .6, 0, Math.PI / 2], [fx + .9, capTop], ['c', fx + .9, capTop - .9, .9, Math.PI / 2, Math.PI], [fx, neckY - .1], [x0 - .2, neckY - .4], [x0, bot + .6]], 0xf2f4f5);
+        } else shell([[x0 + .4, bot], ...(inside ? archesT : []), [x1, bot], [x1, top - .7], ['c', x1 - .7, top - .7, .7, 0, Math.PI / 2], [x0 + .9, top], ['c', x0 + .9, top - .9, .9, Math.PI / 2, Math.PI], [x0, bot + .5]], 0xf2f4f5);
+        const stripe = mat(cat === 'fw' ? 0x3c5f8a : 0x8a5a3c, { rough: .5 });
+        for (const k of [-1, 1]) { blk(tg, x0 + .4, x1 - .2, D + 1.1, D + 1.35, k > 0 ? tw : -tw - .02, k > 0 ? tw + .02 : -tw, stripe, false); blk(tg, x0 + .4, x1 - .2, D + 1.5, D + 1.58, k > 0 ? tw : -tw - .02, k > 0 ? tw + .02 : -tw, stripe, false); }
+        for (const f of [.15, .62]) for (const k of [-1, 1]) blk(tg, x0 + r.len * f, x0 + r.len * f + Math.min(3, r.len * .15), D + 3, D + 5, k > 0 ? tw : -tw - .02, k > 0 ? tw + .02 : -tw, mat(0x1d2a33, { op: .55 }), false); // windows
+        const xd = x0 + r.len * (cat === 'fw' ? .42 : .3); bars(tg, xd, xd + 2.2, D, D + 6.3, -tw - .03, -tw + .01, mat(0xb9c1c7, { metal: .5 }), .07); // entry door
+        cyl(tg, .22, .22, r.len * .55, mat(0x8d969c, { rough: .5 }), 'x', x0 + r.len * .45, top - .35, -tw - .25); // awning
+        blk(tg, x0 + r.len * .45, x0 + r.len * .45 + 2.4, top, top + .8, -1.1, 1.1, mat(0xe9ecee, { rough: .4 })); // roof air conditioner
+      } else if (enc || cat === 'horse') {
+        const isH = cat === 'horse', skin = isH ? 0xc9d0d5 : 0xe6eaed;
+        if (isH) shell([[x0, D - .25], [x1, D - .25], [x1, top - .3], ['c', x1 - .3, top - .3, .3, 0, Math.PI / 2], [x0 + .9, top], ['c', x0 + .9, top - .9, .9, Math.PI / 2, Math.PI], [x0, D + .2]], skin, .2);
+        else {
+          glassBox(tg, x0, x1, D, top, -tw, tw, skin, .17);
+          bars(tg, x0, x1, D - .05, top + .05, -tw - .03, tw + .03, alu, .1);
+          if (r.type === 'bp') { // V-nose with a diamond-plate stone guard
+            const vn = [[x0, -tw], [x0 - 1.25, 0], [x0, tw]], ve = extY(tg, vn, D, top, mat(skin, { op: .17 })); outline(tg, ve);
+            extY(tg, vn, D - .1, D + .55, plate);
+          }
+          for (const y0 of [D + .2]) blk(tg, x1, x1 + .05, y0, top - .15, -tw + .15, tw - .15, mat(0xb9c1c7, { metal: .5, op: .3 }), false); // rear ramp door
+          if (r.len >= 8) { const xd = x0 + Math.min(r.len * .3, 4); bars(tg, xd, xd + Math.min(3, r.len * .25), D, top - .25, -tw - .05, -tw - .01, alu, .07); }
+          for (const k of [-1, 1]) for (const x of [x0 + .1, x1 - .25]) blk(tg, x, x + .15, top - .2, top - .05, k > 0 ? tw + .02 : -tw - .06, k > 0 ? tw + .06 : -tw - .02, x > x0 + 1 ? L.red : L.amber, false);
+        }
+        if (isH) for (const k of [-1, 1]) for (let x = x0 + 1.5; x < x1 - 1.5; x += 2.6) blk(tg, x, x + 1.8, top - 1.6, top - .8, k > 0 ? tw : -tw - .03, k > 0 ? tw + .03 : -tw, mat(0x1d2a33, { op: .6 }), false); // slat windows
+      } else if (dump) {
+        const h = D + Math.max(tspec.wallH, 2);
+        for (const k of [-1, 1]) blk(tg, x0, x1, D, h, k * tw - (k > 0 ? .12 : 0), k * tw + (k > 0 ? 0 : .12), mat(0x3c4f63, { metal: .4, rough: .45 }));
+        blk(tg, x0 - .1, x0 + .12, D, h + 1, -tw, tw, mat(0x3c4f63, { metal: .4, rough: .45 })); // headboard
+        blk(tg, x1 - .12, x1, D, h, -tw, tw, mat(0x34465a, { metal: .4, rough: .45 }));
+        cyl(tg, .25, .25, r.wid - .2, black, 'z', x0 + .2, h + 1.1, 0); // tarp roll
+        const cylH = cyl(tg, .22, .22, 2.4, galv, 'y', x0 + 2.5, D - 1.1, 0); cylH.rotation.z = .5; // hoist ram
+      } else if (cat === 'boat') {
+        for (const k of [-1, 1]) {
+          blk(tg, x0 - .3, x1, D - .45, D - .15, k * 1.45 - .15, k * 1.45 + .15, galv);
+          blk(tg, x0 + 1, x1 - .4, D - .15, D + .2, k * .95 - .2, k * .95 + .2, mat(0x56677a, { rough: .95 })); // carpeted bunks
+          cyl(tg, .09, .09, 3, mat(0xe9ecee, { rough: .4 }), 'y', x1 - .35, D + 1.3, k * (tw - .3)); // guide-on posts
+        }
+        blk(tg, x0 - .35, x0 + .05, D - .4, D + 2.8, -.2, .2, galv); // winch post
+        cyl(tg, .22, .22, .5, black, 'z', x0 - .15, D + 2.4, 0);
+        blk(tg, x1 - .45, x1 - .25, D + 2.6, D + 2.8, -tw + .3, tw - .3, galv); // light bar
+      } else if (tspec.wallH > 0) {
+        // utility / car hauler rails: top rail, posts and spindles; a mesh gate standing up at the rear
+        const h = top, m = cat === 'util' ? black : steel;
+        for (const k of [-1, 1]) {
+          cyl(tg, .07, .07, r.len, m, 'x', (x0 + x1) / 2, h, k * (tw - .05), 10);
+          for (let x = x0 + .05; x <= x1; x += cat === 'util' ? .5 : 2) blk(tg, x, x + .06, D, h, k * (tw - .05) - .03, k * (tw - .05) + .03, m, false);
+        }
+        cyl(tg, .07, .07, r.wid, m, 'z', x0 + .05, h, 0, 10);
+        if (cat === 'util') { const gh = Math.max(2.5, h - D + .8); bars(tg, x1, x1 + .12, D, D + gh, -tw + .05, tw - .05, m, .08); for (let z = -tw + .4; z < tw - .2; z += .4) blk(tg, x1 + .03, x1 + .08, D, D + gh, z - .02, z + .02, m, false); }
+      } else if (cat === 'car' || cat === 'util') {
+        for (const k of [-1, 1]) blk(tg, x0, x1, D, D + .3, k * tw - (k > 0 ? .12 : 0), k * tw + (k > 0 ? 0 : .12), steel); // low rails
+        blk(tg, x0, x0 + .15, D, D + 1.2, -tw + .2, tw - .2, steel);
+        for (const k of [-1, 1]) blk(tg, x1 - 5, x1, D - .5, D - .25, k * tw * .55 - .5, k * tw * .55 + .5, mat(0x7b858c, { metal: .5 })); // ramps stowed under the deck
       }
+      if (cat === 'gn' && !enc) for (const k of [-1, 1]) { const rp = new T.Mesh(new T.BoxGeometry(.25, 4.2, 1.7), plate); rp.position.set(x1 + .5, D + 1.95, k * tw * .55); rp.rotation.z = .3; rp.castShadow = true; tg.add(rp); } // ramps standing up
+      // tail and marker lights
+      for (const k of [-1, 1]) { blk(tg, x1 - .02, x1 + .1, D - .45, D - .1, k > 0 ? tw - .55 : -tw + .05, k > 0 ? tw - .05 : -tw + .55, L.red, false); blk(tg, x0, x0 + .2, D - .3, D - .12, k > 0 ? tw - .02 : -tw - .06, k > 0 ? tw + .06 : -tw + .02, L.amber, false); }
       // target CG band and axle line on the deck
       band = new T.Group(); tg.add(band);
       for (const a of ax) blk(tg, a - .04, a + .04, D + .005, D + .015, -tw, tw, new T.MeshBasicMaterial({ color: 0x9aa4ab }), false);
-      staging(g);
     }
     function staging(g) {
       const m = new T.Mesh(new T.PlaneGeometry(g.x1 - g.x0 - .4, g.y1 - 7.6), new T.MeshStandardMaterial({ color: 0x343b40, roughness: .95 }));
@@ -3689,63 +3896,214 @@ function overlay(c,vert){if(c.none)return'';
  const g=c.g,[lo,hi]=range(c.r),s=c.twPct<lo||c.twPct>hi+5?'#ff6b5e':c.twPct>hi?'#ffa94d':'#3fcf8e',top=-g.tw/2;
  return`<line x1="${c.cgX}" x2="${c.cgX}" y1="${top}" y2="${-top}" stroke="${s}" stroke-width=".16"/><path d="M${c.cgX-.6} ${top-1.1}h1.2l-.6 .9z" fill="${s}"/>${T(c.cgX,top-1.75,vert?'CG':'Trailer CG','lb',.7,vert)}`;
 }
-function planInner(c,vert){
- const g=c.g,t=c.t,r=c.r,[lo,hi]=range(r);
- const wheel=(x,y,l=2.5,h=.85)=>`<rect x="${x-l/2}" y="${y-h/2}" width="${l}" height="${h}" rx=".25" fill="#0d0f10" stroke="#555" stroke-width=".05"/>`;
+// The plan is a top-view drawing to scale (1 unit = 1 ft), drawn like an engineering sheet: outline vehicles with
+// glass, mirrors and lights, hidden lines (dashed) for what's under a roof or deck, axle centre lines, a dimension
+// chain, a scale bar and a title block. PV holds the colours on the asphalt background and on paper (PDF).
+const PV={
+ s:{body:'#dfe4e8',bodyS:'#8e989f',roof:'#cdd4d9',glass:'#33434e',tire:'#111416',tread:'#3a4046',bed:'#3b444a',bedS:'#20262a',deck:'#eef1f3',wood:'#dccaa6',woodL:'#b59f76',
+  steel:'#a3adb4',steelD:'#69737a',wall:'#b7c0c6',hatch:'#7d878e',cl:'#7cc4f0',dim:'#d5dbdf',ext:'#7f8a91',txt:'#c4ccd1',tbBg:'#1b2024',tbLine:'#6a747b',hid:'#aab3b9',red:'#e0443a',amber:'#f0a630',lamp:'#fff1c2',carpet:'#56677a'},
+ p:{body:'#f1f3f5',bodyS:'#4a5359',roof:'#e2e6e9',glass:'#8fa3b1',tire:'#2a2f33',tread:'#6b737a',bed:'#c9cfd3',bedS:'#6b737a',deck:'#ffffff',wood:'#f1e6cf',woodL:'#cdb58a',
+  steel:'#c3cad0',steelD:'#5a636b',wall:'#d3d9dd',hatch:'#8a939a',cl:'#2a6fb0',dim:'#22282c',ext:'#8a939a',txt:'#3c4448',tbBg:'#ffffff',tbLine:'#5a636b',hid:'#7b858c',red:'#c3322a',amber:'#d98a1c',lamp:'#f3df9a',carpet:'#8796a8'}};
+const PV_DIM=2.6,PV_TB=2.9;// room above the rig for the dimension chain, and below the staging area for the title block
+const n3=v=>Math.round(v*1000)/1000;
+const sR=(x,y,w,h,f,s,sw=.05,rx=0,ex='')=>w>0&&h>0?`<rect x="${n3(x)}" y="${n3(y)}" width="${n3(w)}" height="${n3(h)}"${rx?` rx="${n3(rx)}"`:''} fill="${f||'none'}"${s?` stroke="${s}" stroke-width="${sw}"`:''} ${ex}/>`:'';
+const sP=(d,f,s,sw=.05,ex='')=>`<path d="${d}" fill="${f||'none'}"${s?` stroke="${s}" stroke-width="${sw}"`:''} ${ex}/>`;
+const sL=(x1,y1,x2,y2,s,sw=.04,ex='')=>`<line x1="${n3(x1)}" y1="${n3(y1)}" x2="${n3(x2)}" y2="${n3(y2)}" stroke="${s}" stroke-width="${sw}" ${ex}/>`;
+const DASH='stroke-dasharray=".3 .18"',CLD='stroke-dasharray="1.1 .22 .22 .22"';
+// a body outline seen from above: rounded corners, narrower at the nose
+function topBody(x0,x1,h0,h1,rf,rr,taper=2.2){const t=Math.min(taper,(x1-x0)/2);
+ return`M${n3(x0)} ${n3(-h0+rf)}Q${n3(x0)} ${n3(-h0)} ${n3(x0+rf)} ${n3(-h0)}L${n3(x0+t)} ${n3(-h1)}L${n3(x1-rr)} ${n3(-h1)}Q${n3(x1)} ${n3(-h1)} ${n3(x1)} ${n3(-h1+rr)}L${n3(x1)} ${n3(h1-rr)}Q${n3(x1)} ${n3(h1)} ${n3(x1-rr)} ${n3(h1)}L${n3(x0+t)} ${n3(h1)}L${n3(x0+rf)} ${n3(h0)}Q${n3(x0)} ${n3(h0)} ${n3(x0)} ${n3(h0-rf)}Z`}
+function pvDefs(P){return`<defs>
+<pattern id="pv-tread" patternUnits="userSpaceOnUse" width=".34" height=".34"><rect width=".34" height=".34" fill="${P.tire}"/><rect x=".12" width=".1" height=".34" fill="${P.tread}"/></pattern>
+<pattern id="pv-wood" patternUnits="userSpaceOnUse" width="6" height=".55"><rect width="6" height=".55" fill="${P.wood}"/><path d="M0 .53H6M2.3 0V.55" stroke="${P.woodL}" stroke-width=".035"/></pattern>
+<pattern id="pv-plate" patternUnits="userSpaceOnUse" width=".5" height=".5"><rect width=".5" height=".5" fill="${P.steel}"/><path d="M.08 .18l.14-.1M.3 .42l.14-.1" stroke="${P.steelD}" stroke-width=".05" stroke-linecap="round"/></pattern>
+<pattern id="pv-hatch" patternUnits="userSpaceOnUse" width=".35" height=".35" patternTransform="rotate(45)"><rect width=".35" height=".35" fill="${P.wall}"/><path d="M0 0V.35" stroke="${P.hatch}" stroke-width=".05"/></pattern>
+<pattern id="pv-corr" patternUnits="userSpaceOnUse" width="4" height=".42"><rect width="4" height=".42" fill="${P.bed}"/><path d="M0 .21H4" stroke="${P.bedS}" stroke-width=".09"/></pattern>
+</defs>`}
+const tyre=(x,y,l,w,P,hidden)=>hidden?sR(x-l/2,y-w/2,l,w,'none',P.hid,.045,.2,DASH):sR(x-l/2,y-w/2,l,w,'url(#pv-tread)',P.tire,.05,.2);
+const clLine=(x,y0,y1,P)=>sL(x,y0,x,y1,P.cl,.05,CLD);
+// tow vehicle, from above; returns the svg and the cab outline used for the "aboard" label
+function truckTop(c,vert,P){
+ const g=c.g,t=c.t,F=g.truckFront,cat=t.cat,nm=String(t.name||t.model||'');
+ const box=!!t.box&&g.bedLen>0,encl=ENCL.has(cat)&&!box,cabBack=+t.cabb>0?t.cabb/12:null;
+ const split=box||(!!cabBack&&!encl&&g.bedLen>0),com=cat==='com',hiRoof=/Transit|Sprinter|ProMaster/.test(nm),coe=!!t.coe;
+ const hb=split?g.bodyW/2:Math.max(g.bodyW/2,encl?0:g.bedW/2+.25);
+ let cabF,cabB;
+ if(split){cabB=cabBack??Math.max(1.5,g.bedFront-.35);cabF=coe?F+.35:Math.max(F+2.2,cabB-4.4)}
+ else{cabB=g.bedLen>0&&!encl?Math.min(cabBack??Infinity,g.bedFront-.25):g.tail-1;cabF=cabBack&&!encl?Math.max(.6,cabB-4.5):2.1}
+ if(encl)cabF=Math.min(cabF,hiRoof?.2:1.4);
+ const wr=com?1.65:split?1.45:({cuv:1.12,msuv:1.22,bof:1.32,van:1.25,mid:1.3,half:1.35,hd:1.4,drw:1.4})[cat]||1.3,tl=wr*1.85,tw=t.drw?.72:com?.92:.82;
+ const ws=coe?.65:com?.75:split?.95:({cuv:1.9,msuv:1.6,bof:1.3,van:1.15,mid:1.35,half:1.3,hd:1.15,drw:1.15})[cat]||1.2;
+ const tow=['hd','drw','com'].includes(cat)||split,mir=tow?.78:.5;
+ let s='',ty=hb-.22;
+ // tyres first: the body covers all but their outer edge; duals sit out under the fender flares
+ for(const k of[-1,1]){s+=tyre(0,k*ty,tl,tw,P);if(t.drw){s+=tyre(g.WB,k*(hb-.45),tl,tw,P)+tyre(g.WB,k*(hb+.38),tl,tw,P)}else s+=tyre(g.WB,k*ty,tl,tw,P)}
+ const mirror=(x)=>[-1,1].map(k=>sL(x+.25,k*(hb-.05),x+.25,k*(hb+.2),P.bodyS,.09)+sR(x,k>0?hb+.12:-hb-.12-mir,.55,mir,P.body,P.bodyS,.05,.12)).join('');
+ const lampsF=(x,h)=>[-1,1].map(k=>sR(x+.12,k>0?h-.62:-h+.18,.32,.44,P.lamp,P.bodyS,.03,.1)).join('');
+ const tails=(x,h)=>[-1,1].map(k=>sR(x,k>0?h-.5:-h+.1,.18,.4,P.red,P.bodyS,.03,.05)).join('');
+ const glass=(x,h)=>sP(`M${n3(x)} ${n3(-h+.22)}L${n3(x+ws)} ${n3(-h+.42)}L${n3(x+ws)} ${n3(h-.42)}L${n3(x)} ${n3(h-.22)}Z`,P.glass,P.bodyS,.03);
+ const hoodLines=(x0,x1,h)=>sP(`M${n3(x0+.7)} ${n3(-h*.42)}L${n3(x1-.15)} ${n3(-h*.36)}M${n3(x0+.7)} ${n3(h*.42)}L${n3(x1-.15)} ${n3(h*.36)}`,'',P.bodyS,.035);
+ let roofA=cabF+ws,roofB;
+ if(split){
+  s+=sR(cabB-.4,-1.4,g.tail-cabB+.2,2.8,P.steelD);// frame rails
+  const bw=g.bedW+(box?4:2)/12,x0=g.bedFront-(box?.17:.08),x1=g.tail+(box?.25:.1);
+  if(box){s+=sR(x0,-bw/2,x1-x0,bw,'url(#pv-hatch)',P.bodyS,.06,.1)+sL(x1-.08,-bw/2+.1,x1-.08,bw/2-.1,P.bodyS,.06)+tails(x1-.02,bw/2)}
+  else{s+=sR(x0,-bw/2,x1-x0,bw,P.steel,P.steelD,.06,.08);for(let x=g.bedFront+1;x<g.tail-.3;x+=2)for(const k of[-1,1])s+=sR(x,k*bw/2-.1,.2,.2,P.steelD);s+=tails(x1-.02,bw/2)}
+  s+=sP(topBody(F,cabB,hb-(coe?.1:.25),hb,coe?.45:.8,.25,coe?1:2.2),P.body,P.bodyS,.06);
+  if(!coe)s+=hoodLines(F,cabF,hb);
+  s+=glass(cabF,hb);roofB=cabB-.15;s+=sR(roofA,-hb+.42,roofB-roofA,2*hb-.84,P.roof,P.bodyS,.03,.3);
+  s+=mirror(cabF+(coe?.1:.05))+lampsF(F,hb-(coe?.1:.25));
+  if(com&&!box)s+=`<circle cx="${n3(cabB+.3)}" cy="${n3(-hb+.55)}" r=".22" fill="${P.steel}" stroke="${P.steelD}" stroke-width=".05"/>`;// exhaust stack
+ }else{
+  const x1=g.tail+.25,rf=({cuv:1.1,msuv:1,bof:.8,van:.75})[cat]||.9,rr=encl?(cat==='cuv'?.7:.4):.25,h0=hb-(cat==='cuv'?.5:.35);
+  s+=sP(topBody(F,x1,h0,hb,rf,rr),P.body,P.bodyS,.06);
+  s+=hoodLines(F,cabF,hb)+glass(cabF,hb)+lampsF(F,h0);
+  if(encl){
+   const cargoF=g.bedLen>0?g.bedFront:g.tail-1;roofB=Math.max(roofA+.5,cargoF);
+   s+=sR(roofA,-hb+.42,roofB-roofA,2*hb-.84,P.roof,P.bodyS,.03,.3);
+   if(cat==='van')for(let x=roofA+1.1;x<roofB-.3;x+=1.1)s+=sL(x,-hb+.5,x,hb-.5,P.bodyS,.03);
+   if(cat==='msuv'||cat==='bof')for(const k of[-1,1])s+=sL(roofA+.5,k*(hb-.7),roofB-.2,k*(hb-.7),P.steelD,.12,'stroke-linecap="round"');
+   s+=sR(cargoF,-hb+.42,g.tail-.15-cargoF,2*hb-.84,'none',P.hid,.04,.3,DASH);// roof over the cargo area, cut away
+   s+=tails(x1-.2,hb);
+  }else{
+   roofB=cabB-.35;s+=sR(roofA,-hb+.42,roofB-roofA,2*hb-.84,P.roof,P.bodyS,.03,.3)+sR(roofB,-hb+.5,.22,2*hb-1,P.glass,P.bodyS,.03,.05);
+   s+=sL(cabB,-hb+.1,cabB,hb-.1,P.bodyS,.05);
+   if(g.bedLen>0)s+=sR(g.tail,-g.bedW/2,.2,g.bedW,P.body,P.bodyS,.05,.04);// tailgate
+   s+=tails(g.tail+.05,hb);
+   if(t.drw)for(const k of[-1,1])s+=sR(g.WB-1.75,k>0?hb-.15:-hb-.75,3.5,.9,P.body,P.bodyS,.06,.42);// dually fender flares
+  }
+  s+=mirror(cabF+.05);
+ }
+ // floor of the bed, box or cargo area (where items go)
+ if(g.bedLen>0){s+=sR(g.bedFront,-g.bedW/2,g.bedLen,g.bedW,split&&!box?'url(#pv-wood)':'url(#pv-corr)',P.bedS,.06);
+  if(box&&g.bedFront<cabB-.3)s+=sR(g.bedFront,-g.bedW/2,cabB-g.bedFront,g.bedW,P.bed,P.bedS,.06,0,'fill-opacity=".85"')+T((g.bedFront+cabB)/2,g.bedW/2-.55,'Over cab','lb',.5,vert);
+  if(g.wellW<g.bedW-.05){const a=Math.max(g.bedFront,g.wellX[0]),b=Math.min(g.tail,g.wellX[1]),d=(g.bedW-g.wellW)/2;
+   if(b>a)s+=[-1,1].map(k=>sR(a,k<0?-g.bedW/2:g.wellW/2,b-a,d,P.bedS,P.hatch,.05,.2)).join('')}
+  s+=T(g.bedFront+g.bedLen/2,-g.bedW/2+.55,encl?'Cargo':box?'Box':split?'Deck':'Bed','lb',.6,vert)}
+ // axle centre lines
+ const ext=hb+(t.drw?1.1:.75);
+ s+=clLine(0,-ext,ext,P)+clLine(g.WB,-ext,ext,P)+T(0,ext+.55,'Front axle','lb',.5,vert)+T(g.WB,ext+.55,'Rear axle','lb',.5,vert);
+ const ce=g.bedLen>0?Math.min(roofB,g.bedFront-(split?.2:0)):roofB;
+ if(ce-roofA>=2.4)s+=T((roofA+ce)/2,0,S.cab.n+' aboard','',.65,vert).replace('<text','<text fill="#2b3236"');
+ return s;
+}
+// trailer, from above
+function trailerTop(c,vert,P){
+ const g=c.g,r=c.r,tw=g.tw/2,x0=g.boxFront,x1=g.boxEnd,cat=r.cat,nm=String(r.name||''),dump=/dump/i.test(nm),env=envOf('trailer'),enc=env==='enc';
+ const ax=[];for(let i=0;i<r.axles;i++)ax.push(g.axleX+(i-(r.axles-1)/2)*2.9);
+ const wr=r.axcap>=6000?1.25:1.1,tl=wr*1.85,inside=tw>=3.9,ty=inside?tw-.45:tw+.4;
+ let s='';
+ const wood=['util','car','gn'].includes(cat)&&!/alum/i.test(nm)&&!dump,floor=cat==='boat'?'none':dump?'url(#pv-plate)':wood?'url(#pv-wood)':P.deck;
+ // hitch: ball coupler and A-frame, or gooseneck / fifth-wheel neck
+ if(r.type==='bp'){
+  if(g.hitchX>g.tail+.4)s+=sR(g.tail+.25,-.22,g.hitchX-g.tail-.25,.44,P.steel,P.steelD,.04);// receiver and ball mount
+  for(const k of[-1,1]){const d=`M${n3(g.hitchX+.4)} ${n3(k*.2)}L${n3(x0+.05)} ${n3(k*(tw-.5))}`;s+=sP(d,'',P.steelD,.36,'stroke-linecap="round"')+sP(d,'',P.steel,.24,'stroke-linecap="round"')}
+  if(g.hitchX-g.tail>.9)for(const k of[-1,1])s+=sP(`M${n3(g.hitchX+.5)} ${n3(k*.28)}Q${n3(g.hitchX-.2)} ${n3(k*1)} ${n3(g.tail+.35)} ${n3(k*.3)}`,'',P.hid,.05,'stroke-dasharray=".12 .08"');// safety chains
+  s+=sR(g.hitchX-.38,-.3,1.15,.6,P.steel,P.steelD,.05,.14);
+  const xj=Math.min(x0-.4,g.hitchX+1.5),yj=(tw-.5)*(xj-g.hitchX-.4)/Math.max(.1,x0-g.hitchX-.4);
+  if(x0-g.hitchX>2)s+=`<circle cx="${n3(xj)}" cy="${n3(yj)}" r=".22" fill="${P.steelD}" stroke="${P.steel}" stroke-width=".05"/>`;// tongue jack
+  if(cat==='tt'&&x0-g.hitchX>3.2){const xp=Math.max(g.hitchX+2,x0-1.05);s+=[-1,1].map(k=>`<circle cx="${n3(xp)}" cy="${n3(k*.52)}" r=".48" fill="${P.body}" stroke="${P.bodyS}" stroke-width=".05"/>`).join('')+sR(xp-1.5,-.45,.6,.9,P.steelD,P.bodyS,.03,.06)}// propane tanks, battery box
+ }else if(r.type==='fw'||enc){
+  // fifth wheel or enclosed gooseneck: the front of the body reaches over the truck bed (shown as a hidden outline)
+  s+=sR(g.hitchX-.45,-.7,x0-g.hitchX+.45,1.4,P.steel,P.steelD,.05,.1,'fill-opacity=".9"');
+  s+=sP(topBody(g.hitchX-1.1,x0+.01,tw-.5,tw,1.1,0,1.4),P.deck,P.hid,.06,`fill-opacity=".18" ${DASH}`);
+ }else s+=sR(g.hitchX-.6,-1.4,x0-g.hitchX+.6,2.8,'url(#pv-plate)',P.steelD,.06,.3);// gooseneck
+ s+=`<g><circle cx="${n3(g.hitchX)}" cy="0" r="${r.type==='bp'?.3:.42}" fill="${P.body}" stroke="${P.dim}" stroke-width=".05"/>${sL(g.hitchX-.6,0,g.hitchX+.6,0,P.dim,.03)}${sL(g.hitchX,-.6,g.hitchX,.6,P.dim,.03)}</g>`;// coupling point
+ // tyres outside the deck, then fenders over them
+ if(!inside){for(const a of ax)for(const k of[-1,1])s+=tyre(a,k*ty,tl,.72,P);
+  const f0=ax[0]-tl/2-.3,f1=ax[ax.length-1]+tl/2+.3;for(const k of[-1,1])s+=sR(f0,k>0?tw:-tw-.95,f1-f0,.95,'url(#pv-plate)',P.steelD,.05,.4)}
+ // nose
+ if(cat==='enc'||(enc&&!['tt','fw','horse'].includes(cat)&&r.type==='bp'))s+=sP(`M${n3(x0)} ${n3(-tw)}L${n3(x0-1.25)} 0L${n3(x0)} ${n3(tw)}Z`,'url(#pv-hatch)',P.bodyS,.07);
+ else if((cat==='tt'||cat==='horse')&&r.type==='bp')s+=sP(`M${n3(x0)} ${n3(-tw)}C${n3(x0-1.1)} ${n3(-tw)} ${n3(x0-1.1)} ${n3(tw)} ${n3(x0)} ${n3(tw)}Z`,'url(#pv-hatch)',P.bodyS,.07);
+ // floor
+ s+=sR(x0,-tw,r.len,r.wid,floor,cat==='boat'?'':P.bodyS,.06);
+ if(cat==='boat'){
+  for(let x=x0+.6;x<x1;x+=3.4)s+=sR(x,-1.75,.25,3.5,P.steel,P.steelD,.04);
+  for(const k of[-1,1])s+=sR(x0-.3,k>0?1.3:-1.6,r.len+.3,.3,P.steel,P.steelD,.04)+sR(x0+1,k>0?.75:-1.15,r.len-1.4,.4,P.carpet,P.steelD,.04,.12)+`<circle cx="${n3(x1-.35)}" cy="${n3(k*(tw-.35))}" r=".16" fill="${P.steel}" stroke="${P.steelD}" stroke-width=".04"/>`;
+  s+=sR(x0-.35,-.3,.6,.6,P.steelD,P.steel,.04,.08)+`<circle cx="${n3(x0-.05)}" cy="0" r=".2" fill="${P.steel}"/>`;// winch post
+  s+=sR(x0,-tw,r.len,r.wid,'none',P.hid,.04,0,DASH);
+ }
+ // walls, rails and doors by kind
+ const door=(xd,wd)=>sR(xd,-tw-.14,wd,.28,typeof floor==='string'&&floor.startsWith('#')?floor:P.deck)+sL(xd,-tw,xd,-tw-wd,P.bodyS,.06)+sP(`M${n3(xd+wd)} ${n3(-tw)}A${n3(wd)} ${n3(wd)} 0 0 0 ${n3(xd)} ${n3(-tw-wd)}`,'',P.hid,.035,DASH);
+ const windows=(xs,len)=>xs.map(x=>[-1,1].map(k=>sR(x,k*tw-.05,len,.1,P.glass)).join('')).join('');
+ if(enc||cat==='tt'||cat==='fw'||cat==='horse'){
+  s+=sR(x0,-tw,r.len,r.wid,'none',P.wall,.22)+sR(x0+.14,-tw+.14,r.len-.28,r.wid-.28,'none',P.hatch,.03);
+  if(cat==='tt'||cat==='fw'){s+=windows([x0+r.len*.12,x0+r.len*.62],Math.min(3,r.len*.15))+door(x0+r.len*(cat==='fw'?.42:.3),2.2);
+   s+=sL(x0+r.len*.15,-tw-.25,x0+r.len*.72,-tw-.25,P.hid,.12,'stroke-linecap="round"')}// rolled awning
+  else if(cat==='horse')s+=windows([x0+1.5,x0+r.len*.45,x0+r.len*.7],Math.min(2.2,r.len*.12))+door(x0+.6,2);
+  else if(r.len>=8)s+=door(x0+Math.min(r.len*.3,4),Math.min(3,r.len*.25));
+  s+=sL(x1,-tw+.15,x1,tw-.15,P.bodyS,.12)+[-tw+.6,0,tw-.6].map(y=>sR(x1-.06,y-.15,.16,.3,P.steelD)).join('');// rear ramp door and hinges
+ }else if(dump){
+  s+=sR(x0,-tw,r.len,r.wid,'none',P.steelD,.3)+sR(x0+.1,-tw+.15,.38,r.wid-.3,P.steel,P.steelD,.04,.18);// steel sides, tarp roll
+  s+=sL(x1,-tw,x1,tw,P.steelD,.16)+sL(x1-.1,0,x1+.12,0,P.steelD,.05)+sR(x0+.6,-.8,r.len*.4,1.6,'none',P.hid,.04,.1,DASH);// barn doors, hoist under
+ }else{
+  const rail=cat==='util'?.16:.1;s+=sR(x0,-tw,r.len,r.wid,'none',cat==='util'?P.steel:P.steelD,rail);
+  if(cat==='util')for(let x=x0+1;x<x1-.2;x+=1)for(const k of[-1,1])s+=sR(x-.05,k*tw-.05,.1,.1,P.steelD);
+  else for(let x=x0+1;x<x1-.4;x+=2)for(const k of[-1,1])s+=sR(x,k*tw-(k>0?.22:0),.22,.22,P.steelD);// stake pockets
+  if(cat==='util')s+=sR(x1,-tw,.24,r.wid,'url(#pv-hatch)',P.steelD,.05);// gate up
+  if(cat==='car'||/dove/i.test(nm)){const dv=Math.min(2.5,r.len*.15);s+=sR(x1-dv,-tw,dv,r.wid,P.hatch,'',0,0,'fill-opacity=".22"')+[-1,1].map(k=>sR(x1-5.2,k*tw*.55-.5,5,1,'none',P.hid,.04,0,DASH)).join('')}// dovetail, ramps stowed
+  if(cat==='gn')for(const k of[-1,1])s+=sR(x1,k*tw*.55-.85,.35,1.7,'url(#pv-plate)',P.steelD,.05);// ramps standing up
+ }
+ if(inside)for(const a of ax)for(const k of[-1,1])s+=tyre(a,k*ty,tl,.72,P,true);// under the deck: hidden lines
+ s+=[-1,1].map(k=>sR(x1-.04,k>0?tw-.55:-tw+.1,.16,.45,P.red,P.bodyS,.03,.05)+`<circle cx="${n3(x0+.25)}" cy="${n3(k*(tw-.12))}" r=".11" fill="${P.amber}"/>`).join('');
+ for(const a of ax)s+=clLine(a,-tw-1,tw+1,P);
+ return s;
+}
+// dimension chain above the rig: front, axles, hitch, trailer axle(s), rear; overall length; trailer width at the end
+function dimChain(c,vert,P){
+ const g=c.g,r=c.r,F=g.truckFront,end=g.none?g.tail+.35:Math.max(g.tail+.25,g.boxEnd),y1=g.y0-.75,y2=g.y0-1.9;
+ const stops=[[F,'f'],[0,'a'],[g.WB,'b']];if(!g.none){stops.push([g.hitchX,'h'],[g.axleX,'x'])}stops.push([end,'e']);
+ const xs=[];for(const[x,k]of stops.sort((a,b)=>a[0]-b[0])){const q=xs[xs.length-1];if(!q||x-q[0]>.35)xs.push([x,k]);else if(k==='b'){q[0]=x;q[1]='b'}}
+ const arrow=(x,y,d)=>sP(`M${n3(x)} ${n3(y)}l${n3(d*.38)} -.13v.26z`,P.dim);
+ const dl=(a,b,y,lab)=>{let s=sL(a,y,b,y,P.dim,.04)+arrow(a,y,1)+arrow(b,y,-1);if(b-a>=1.6)s+=T((a+b)/2,y-.36,lab,'',.48,false).replace('<text','<text fill="'+P.dim+'"');return s};
+ const top=k=>k==='f'||k==='a'||k==='b'?-(g.bodyW/2)-.5:-(g.tw/2)-.4;
+ let s='';
+ for(const[x,k]of xs)s+=sL(x,Math.min(top(k),g.y0+.5),x,(k==='f'||k==='e'?y2:y1)-.3,P.ext,.03);
+ for(let i=1;i<xs.length;i++){const[a,ka]=xs[i-1],[b]=xs[i];s+=dl(a,b,y1,(ka==='a'&&xs[i][1]==='b'?'WB ':'')+fi(b-a))}
+ s+=dl(F,end,y2,'Overall '+fi(end-F));
+ if(!g.none){const x=g.boxEnd+.65,h=g.tw/2;s+=sL(g.boxEnd+.15,-h,x+.3,-h,P.ext,.03)+sL(g.boxEnd+.15,h,x+.3,h,P.ext,.03)+sL(x,-h,x,h,P.dim,.04)+
+  sP(`M${n3(x)} ${n3(-h)}l-.13 .38h.26z M${n3(x)} ${n3(h)}l-.13 -.38h.26z`,P.dim)+T(x+.42,0,fi(r.wid),'',.48,true).replace('<text','<text fill="'+P.dim+'"')}
+ return s;
+}
+// title block under the staging area (wide layout and the PDF)
+function titleBlock(c,P){
+ const g=c.g,y=g.y1+.25,h=PV_TB-.45,x0=g.x0+.2,W=g.x1-g.x0-.4,nt=g.none;
+ const w=[.22,nt?.48:.24,nt?0:.24,.18,.12].map(f=>f*W);let x=x0,s=sR(x0,y,W,h,P.tbBg,P.tbLine,.06);
+ const cell=(i,label,val,fs=.55)=>{const cx=x;x+=w[i];if(!w[i])return'';const max=Math.max(4,Math.floor((w[i]-.6)/(fs*.56)));val=String(val||'—');if(val.length>max)val=val.slice(0,max-1)+'…';
+  return(i?sL(cx,y,cx,y+h,P.tbLine,.05):'')+`<text x="${n3(cx+.3)}" y="${n3(y+.62)}" font-size=".4" fill="${P.hid}" letter-spacing=".04">${esc(label)}</text><text x="${n3(cx+.3)}" y="${n3(y+1.55)}" font-size="${fs}" font-weight="700" fill="${P.txt}">${esc(val)}</text>`};
+ s+=cell(0,'DRAWING','Load plan, top view',.55)+cell(1,'TRUCK',c.t.name||c.t.model)+cell(2,'TRAILER',nt?'':c.r.name);
+ {const cx=x;x+=w[3];const L=w[3]>12?10:5,bx=cx+.4;s+=sL(cx,y,cx,y+h,P.tbLine,.05)+`<text x="${n3(cx+.3)}" y="${n3(y+.62)}" font-size=".4" fill="${P.hid}" letter-spacing=".04">SCALE (FT)</text>`;
+  for(let i=0;i<L;i++)s+=sR(bx+i,y+1.05,1,.32,i%2?P.tbBg:P.txt,P.txt,.03);
+  for(const v of[0,L/2,L])s+=`<text x="${n3(bx+v)}" y="${n3(y+1.95)}" font-size=".38" text-anchor="middle" fill="${P.txt}">${v}</text>`}
+ const d=new Date();s+=cell(4,'DATE',`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,.5);
+ return s;
+}
+function planInner(c,vert,print){
+ const g=c.g,r=c.r,[lo,hi]=range(r),P=print?PV.p:PV.s;
  // decorative road markings: solid edge line on the passenger side, dashed lane line on the driver side
  let s=`<g pointer-events="none" aria-hidden="true"><rect x="${g.x0}" y="${g.y0+.3}" width="${g.x1-g.x0}" height=".16" fill="#e9ecee" fill-opacity=".55" data-road="1"/>`;
  const lbX=vert&&!g.none?[g.hitchX+c.axU*(1-(hi+lo)/200),g.axleX+.2]:[];// vertical view: keep dashes clear of the Target CG / Axle labels
  for(let x=g.x0+.6;x<g.x1;x+=6)if(!lbX.some(v=>v>x-.7&&v<x+3.7))s+=`<rect x="${x}" y="6.45" width="${Math.min(3,g.x1-x)}" height=".2" fill="#e9ecee" fill-opacity=".55" data-road="1"/>`;
+ s+=dimChain(c,vert,P)+(vert?'':titleBlock(c,P));
  s+=`</g><rect x="${g.x0+.2}" y="7.4" width="${g.x1-g.x0-.4}" height="${g.y1-7.6}" rx=".4" fill="none" stroke="#59626a" stroke-width=".07" stroke-dasharray=".35 .25"/>`;
  s+=vert?T(g.x0+.9,10.6,'Staging (not counted)','lb',.65,vert):`<text x="${g.x0+.6}" y="8.05" class="lb" font-size=".7">Staging area: not counted. Drag items onto the ${g.none?'truck':'trailer or into the bed'}.</text>`;
- // tow vehicle, drawn to scale from its body, bed and wheel-well widths
- const box=!!t.box&&g.bedLen>0,encl=ENCL.has(t.cat)&&!box,cabBack=+t.cabb>0?t.cabb/12:null;
- const split=box||(!!cabBack&&!encl&&g.bedLen>0);// box trucks and chassis cabs: separate cab and body
- const hb=split?g.bodyW/2:Math.max(g.bodyW/2,encl?0:g.bedW/2+.25),th=hb+.15;
- s+=wheel(0,-th)+wheel(0,th)+wheel(g.WB,-th)+wheel(g.WB,th);
- if(t.drw)s+=wheel(g.WB,-th-.9)+wheel(g.WB,th+.9);
- let cabF,cabB;
- if(split){// box truck or chassis cab: the cab and the box / deck are separate bodies on one frame
-  cabB=cabBack??Math.max(1.5,g.bedFront-.35);cabF=t.coe?g.truckFront+.35:Math.max(g.truckFront+2.2,cabB-4.4);
-  s+=`<rect x="${cabB-.4}" y="-1.4" width="${g.tail-cabB+.2}" height="2.8" fill="#4a5258"/>`;// frame rails
-  s+=`<rect x="${g.truckFront}" y="${-hb}" width="${cabB-g.truckFront}" height="${2*hb}" rx=".8" fill="#e6eaed" stroke="#9aa4ab" stroke-width=".06"/>`;
- }else{
-  s+=`<rect x="${g.truckFront}" y="${-hb}" width="${g.tail+.35-g.truckFront}" height="${2*hb}" rx="1" fill="#e6eaed" stroke="#9aa4ab" stroke-width=".06"/>`;
-  cabB=g.bedLen>0&&!encl?Math.min(cabBack??Infinity,g.bedFront-.25):g.tail-1;cabF=cabBack&&!encl?Math.max(.6,cabB-4.5):2.1;
- }
- s+=`<rect x="${cabF}" y="${-hb+.4}" width="${Math.max(1,cabB-cabF-.15)}" height="${2*hb-.8}" rx=".4" fill="#cfd5da"/><rect x="${cabF}" y="${-hb+.6}" width=".9" height="${2*hb-1.2}" rx=".2" fill="#59656d"/>`;
- if(split){const bw=g.bedW+(box?4:2)/12,x0=g.bedFront-(box?.17:.08),x1=g.tail+(box?.25:.1);// box walls or deck rails, then the cargo floor inside
-  s+=`<rect x="${x0}" y="${-bw/2}" width="${x1-x0}" height="${bw}" rx=".15" fill="${box?'#e6eaed':'#7b858c'}" stroke="#9aa4ab" stroke-width=".06"/>`}
- if(g.bedLen>0){s+=`<rect x="${g.bedFront}" y="${-g.bedW/2}" width="${g.bedLen}" height="${g.bedW}" fill="#384046" stroke="#22282c" stroke-width=".06"/>`;
-  if(box&&g.bedFront<cabB-.3)s+=`<rect x="${g.bedFront}" y="${-g.bedW/2}" width="${cabB-g.bedFront}" height="${g.bedW}" fill="#4f5a61" stroke="#22282c" stroke-width=".06"/>`+T((g.bedFront+cabB)/2,g.bedW/2-.55,'Over cab','lb',.5,vert);// "attic" above the cab
-  if(g.wellW<g.bedW-.05){const a=Math.max(g.bedFront,g.wellX[0]),b=Math.min(g.tail,g.wellX[1]),d=(g.bedW-g.wellW)/2;// wheel wells over the rear axle
-   if(b>a)s+=[-1,1].map(k=>`<rect x="${a}" y="${k<0?-g.bedW/2:g.wellW/2}" width="${b-a}" height="${d}" rx=".2" fill="#232a2e" stroke="#59626a" stroke-width=".05"/>`).join('')}
-  s+=T(g.bedFront+g.bedLen/2,-g.bedW/2+.55,encl?'Cargo':box?'Box':'Bed','lb',.6,vert)}
- {const ce=g.bedLen>0?Math.min(cabB,g.bedFront-(split?.2:0)):cabB;if(ce-cabF>=3.4)s+=T((cabF+.9+ce)/2,0,S.cab.n+' aboard','',.7,vert).replace('<text','<text fill="#2b3236"')}
- if(g.none){if(g.hitchX>g.tail+.6)s+=`<rect x="${g.tail+.3}" y="-.2" width="${g.hitchX-g.tail-.5}" height=".4" fill="#9aa4ab"/>`;// empty receiver
+ const wrap=x=>`<style>.lb{fill:${P.txt};font-family:Overpass,Arial,sans-serif}text{font-family:Overpass,Arial,sans-serif}</style>${pvDefs(P)}<g id="world" ${vert?'transform="matrix(0 1 -1 0 0 0)"':''}>${x}</g>`;
+ if(g.none){s+=`<g pointer-events="none">${truckTop(c,vert,P)}${g.hitchX>g.tail+.6?sR(g.tail+.3,-.2,g.hitchX-g.tail-.5,.4,P.steel,P.steelD,.04):''}</g>`;// empty receiver
   s+=`<g id="ov"></g>`;for(const it of S.items)s+=itemSvg(it,g,vert);s+=`<g id="rg">${rigLayer(g,vert)}</g><g id="dm">${dimLayer(g,vert)}</g>`;
-  return`<style>.lb{fill:#c4ccd1;font-family:Overpass,Arial,sans-serif}text{font-family:Overpass,Arial,sans-serif}</style><g id="world" ${vert?'transform="matrix(0 1 -1 0 0 0)"':''}>${s}</g>`}
- if(g.conv)s+=`<rect x="${g.tail+.3}" y="-.25" width="${g.hitchX-g.tail-.3}" height=".5" fill="#9aa4ab"/><circle cx="${g.hitchX}" cy="0" r=".38" fill="#c9d0d5" stroke="#222" stroke-width=".06"/>`;
- else s+=`<circle cx="${g.hitchX}" cy="0" r=".8" fill="#9aa4ab" stroke="#222" stroke-width=".06"/>`;
- const ax=[];for(let i=0;i<r.axles;i++)ax.push(g.axleX+(i-(r.axles-1)/2)*2.9);
- for(const a of ax)s+=wheel(a,-g.tw/2-.1,2.3,.8)+wheel(a,g.tw/2+.1,2.3,.8);
- if(r.type==='bp')s+=`<path d="M${g.hitchX} 0L${g.boxFront} ${-g.tw/2+.5}M${g.hitchX} 0L${g.boxFront} ${g.tw/2-.5}" stroke="#c9d0d5" stroke-width=".3" fill="none"/>`;
- if(r.type==='gn')s+=`<rect x="${g.hitchX-.6}" y="-1.4" width="${g.boxFront-g.hitchX+.6}" height="2.8" fill="#aeb7bd"/>`;
- s+=`<rect x="${g.boxFront}" y="${-g.tw/2}" width="${r.len}" height="${r.wid}" fill="#f4f6f7" fill-opacity="${r.type==='fw'?.88:1}" stroke="#ffffff" stroke-width=".1"/>`;
- for(let x=2;x<r.len;x+=2)s+=`<line x1="${g.boxFront+x}" x2="${g.boxFront+x}" y1="${-g.tw/2}" y2="${g.tw/2}" stroke="#dde2e5" stroke-width=".04"/>`;
+  return wrap(s)}
+ s+=`<g pointer-events="none">${truckTop(c,vert,P)}${trailerTop(c,vert,P)}`;
  const b1=g.hitchX+c.axU*(1-hi/100),b2=g.hitchX+c.axU*(1-lo/100);
  s+=`<rect x="${b1}" y="${-g.tw/2}" width="${b2-b1}" height="${r.wid}" fill="#2fbf7a" fill-opacity=".22"/>`;
- s+=`<line x1="${g.axleX}" x2="${g.axleX}" y1="${-g.tw/2}" y2="${g.tw/2}" stroke="#7b858c" stroke-width=".08" stroke-dasharray=".4 .25"/>`;
  const endT=(x,y,str)=>T(x,y,str,'lb',.62,vert).replace('text-anchor="middle"','text-anchor="end"');
- s+=vert?endT((b1+b2)/2,g.tw/2+.75,'Target CG')+endT(g.axleX+.2,g.tw/2+.75,'Axle'):T((b1+b2)/2,g.tw/2+1.35,'Target CG','lb',.65)+T(g.axleX+1.6,g.tw/2+1.35,'Axle','lb',.65);
- s+=T(g.hitchX,(r.type==='bp'?-1.2:-1.7),r.type==='bp'?'Ball':'Pin','lb',.6,vert);
+ s+=vert?endT((b1+b2)/2,g.tw/2+1.65,'Target CG')+endT(g.axleX+.2,g.tw/2+1.65,r.axles>1?'Axles':'Axle'):T((b1+b2)/2,g.tw/2+1.6,'Target CG','lb',.65)+T(g.axleX+1.7,g.tw/2+1.6,r.axles>1?'Axles':'Axle','lb',.65);
+ s+=T(g.hitchX,(r.type==='bp'?-1.05:-1.7),r.type==='bp'?'Ball':'Pin','lb',.6,vert)+'</g>';
  s+=`<g id="ov">${overlay(c,vert)}</g>`;
  for(const it of S.items)s+=itemSvg(it,g,vert);
  s+=`<g id="rg">${rigLayer(g,vert)}</g>`;
  s+=`<g id="dm">${dimLayer(g,vert)}</g>`;
- return`<style>.lb{fill:#c4ccd1;font-family:Overpass,Arial,sans-serif}text{font-family:Overpass,Arial,sans-serif}</style><g id="world" ${vert?'transform="matrix(0 1 -1 0 0 0)"':''}>${s}</g>`;
+ return wrap(s);
 }
-const vbox=(g,vert)=>vert?[-g.y1,g.x0,g.y1-g.y0,g.x1-g.x0]:[g.x0,g.y0,g.x1-g.x0,g.y1-g.y0];
+const vbox=(g,vert)=>vert?[-g.y1,g.x0,g.y1-g.y0+PV_DIM,g.x1-g.x0]:[g.x0,g.y0-PV_DIM,g.x1-g.x0,g.y1-g.y0+PV_DIM+PV_TB];
 function renderPlan(c){const w=svg.clientWidth||svg.parentNode.clientWidth;V=w<600;svg.setAttribute('viewBox',vbox(c.g,V).join(' '));svg.innerHTML=planInner(c,V)}
 function pt(e){const w=$('#world'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(w.getScreenCTM().inverse())}
 let drag=null;
@@ -4288,7 +4646,7 @@ const PRINT_PLAN=[['.lb{fill:#c4ccd1','.lb{fill:#3c4448'],['fill="#e6eaed" strok
  ['stroke="#14181b" stroke-width=".14" paint-order','stroke="#ffffff" stroke-width=".14" paint-order'],['#5fd3ff','#1d6fb8'],
  ['#3fcf8e','#0e7a4f'],['#ffa94d','#a65600'],['#ff6b5e','#c3322a'],['#e3e8eb','#7b858c'],['#59626a','#8a939a'],['fill="#e9ecee" fill-opacity=".55" data-road','fill="#c3c9cd" fill-opacity="1" data-road']];
 async function planPng(c){const g=c.g,vb=vbox(g,false),W=1600,H=Math.round(W*vb[3]/vb[2]);
- let inner=planInner(c,false).replace(/ id="(world|ov|dm|rg)"/g,'');for(const[a,b]of PRINT_PLAN)inner=inner.split(a).join(b);
+ let inner=planInner(c,false,true).replace(/ id="(world|ov|dm|rg)"/g,'');for(const[a,b]of PRINT_PLAN)inner=inner.split(a).join(b);
  const sv=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.join(' ')}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#ffffff"/>${inner}</svg>`;
  const url=URL.createObjectURL(new Blob([sv],{type:'image/svg+xml'}));
  try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});const cv=document.createElement('canvas');cv.width=W;cv.height=H;cv.getContext('2d').drawImage(img,0,0);return{data:cv.toDataURL('image/jpeg',.86),w:W,h:H}}catch(e){return null}finally{URL.revokeObjectURL(url)}}
