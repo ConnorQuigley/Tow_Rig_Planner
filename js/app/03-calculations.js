@@ -51,12 +51,15 @@ function compute0(o={}){
 // aft over its axles (tongue weight changes) and shifts load between tandem axles.
 const LV={ideal:[-1,.25],ok:[-2,1],axleH:14};// coupler offset bands, in (+ = coupler high = nose up); axle centre height, in
 function hitchHead(r){return r.type==='gn'?(S.hitch.head!=null&&S.hitch.head!==''?+S.hitch.head:4.5):r.type==='fw'?(S.hitch.head!=null&&S.hitch.head!==''?+S.hitch.head:16):0}
+// ball mount for a bumper pull: 'rec' = the recommended drop or rise, 'std' = a standard flat mount (no drop or rise,
+// the truck's stock receiver and ball height), 'custom' = the mount entered by the user
+function hitchMode(){return S.hitch.mode||(S.hitch.mount!=null&&S.hitch.mount!==''?'custom':'rec')}
 function levelOf(c,o={}){if(c.none)return null;const t=c.t,r=c.r,g=c.g,WB=g.WB*12,x=g.hitchX*12;
  const OH=Math.max(6,+t.oh||48),a=(WB+OH)/WB,b=OH/WB,sag=Math.max(.1,+t.sag||1.5),kR=1000*(a*a+b*b/1.15)/sag,kF=kR*1.15;
  const F0=t.curb*t.fp/100,R0=t.curb-F0,dF=(c.F-F0)/kF,dR=(c.R-R0)/kR,drop=dF+(dR-dF)*x/WB;// in, + = lower
  const base=r.type==='bp'?(+t.hitchh||ballDef(t)):(+t.floorh||36)+hitchHead(r),cpl=+r.cplh||cplDef(r);
  const exact=cpl-.5-(base-drop),rec=Math.round(exact);// ball (or hitch) setting that leaves the coupler 1/2 in low
- const set=r.type!=='bp'?0:o.mount!=null?o.mount:S.hitch.mount!=null&&S.hitch.mount!==''?+S.hitch.mount:rec;
+ const mode=r.type!=='bp'?'':hitchMode(),set=r.type!=='bp'?0:o.mount!=null?o.mount:mode==='std'?0:mode==='custom'&&S.hitch.mount!=null&&S.hitch.mount!==''?+S.hitch.mount:rec;
  const ball=base+set-drop,off=ball-cpl,Lc=Math.max(24,(g.axleX-g.hitchX)*12),th=Math.atan2(off,Lc),deg=th*180/Math.PI;
  // raised mass: empty trailer (frame, floor, walls) and every item on it, measured above the axle centres
  let mz=r.dry*Math.max(4,(+r.dh||18)+(+r.ih>0?r.ih*.35:4)-LV.axleH);for(const it of c.items)if(it.zone==='trailer')mz+=it.w*Math.max(1,(+r.dh||18)+itemH(it)*6-LV.axleH);
@@ -67,7 +70,7 @@ function levelOf(c,o={}){if(c.none)return null;const t=c.t,r=c.r,g=c.g,WB=g.WB*1
  const band=off>=LV.ideal[0]&&off<=LV.ideal[1]?'ok':off>=LV.ok[0]&&off<=LV.ok[1]?'near':'off';
  const lim=k=>Math.atan2(k,Lc)*180/Math.PI;
  let rail=null;if(r.type==='fw')rail=ball+16-((+t.floorh||36)+(+t.cargoh||20)-drop);// pin box overhang to bed rails, in
- return{type:r.type,base,drop,exact,rec,set,auto:!(S.hitch.mount!=null&&S.hitch.mount!==''&&r.type==='bp'),ball,cpl,off,Lc,deg,dTW,axl,band,rail,sweet:[lim(LV.ideal[0]),lim(LV.ideal[1])],okDeg:[lim(LV.ok[0]),lim(LV.ok[1])]}}
+ return{type:r.type,base,drop,exact,rec,set,auto:r.type==='bp'&&set===rec&&mode!=='custom'&&mode!=='std',mode,ball,cpl,off,Lc,deg,dTW,axl,band,rail,sweet:[lim(LV.ideal[0]),lim(LV.ideal[1])],okDeg:[lim(LV.ok[0]),lim(LV.ok[1])]}}
 // the planner's weights, with the trailer's pitch folded into tongue weight (one correction pass is plenty)
 function compute(o={}){const c0=compute0(o);if(c0.none||o.noLevel)return c0;const lv=levelOf(c0);
  if(Math.abs(lv.dTW)<1){c0.level=lv;return c0}

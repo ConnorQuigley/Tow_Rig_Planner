@@ -319,3 +319,9 @@ body.acct-open{overflow:hidden}body.acct-open .fab{display:none}
 .pro-pill{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:1px 6px;border-radius:999px;background:var(--ink);color:var(--bg);vertical-align:middle;line-height:1.5}
 .road .pro-pill{background:var(--yel);color:#1a1a1a}button.pri .pro-pill,label.btn.pri .pro-pill{background:#1a1a1a;color:var(--yel)}
 @media print{.acct-slot,.acct-page,.pro-pill{display:none!important}}
+/* ball mount choice: recommended drop/rise, standard (no drop), or the user's own mount */
+.hmode{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin:6px 0;width:fit-content;max-width:100%}
+.hmode button{border:0;border-radius:0;min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap}.hmode button+button{border-left:1px solid var(--line)}
+.hmode button[aria-pressed="true"]{background:var(--yel);color:#1a1a1a}
+.hitch-mode{grid-column:1/-1}.hitch-mode .lbl{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+.ticket .hmode{border-color:#c9d0d5;margin:8px auto 2px}.ticket .hmode button{background:#f1f3f4;color:#16191b;font-size:13px;min-height:36px}.ticket .hmode button+button{border-left-color:#c9d0d5}.ticket .hmode button[aria-pressed="true"]{background:var(--yel)}

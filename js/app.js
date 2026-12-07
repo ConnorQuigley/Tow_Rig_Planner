@@ -134,12 +134,15 @@ function compute0(o={}){
 // aft over its axles (tongue weight changes) and shifts load between tandem axles.
 const LV={ideal:[-1,.25],ok:[-2,1],axleH:14};// coupler offset bands, in (+ = coupler high = nose up); axle centre height, in
 function hitchHead(r){return r.type==='gn'?(S.hitch.head!=null&&S.hitch.head!==''?+S.hitch.head:4.5):r.type==='fw'?(S.hitch.head!=null&&S.hitch.head!==''?+S.hitch.head:16):0}
+// ball mount for a bumper pull: 'rec' = the recommended drop or rise, 'std' = a standard flat mount (no drop or rise,
+// the truck's stock receiver and ball height), 'custom' = the mount entered by the user
+function hitchMode(){return S.hitch.mode||(S.hitch.mount!=null&&S.hitch.mount!==''?'custom':'rec')}
 function levelOf(c,o={}){if(c.none)return null;const t=c.t,r=c.r,g=c.g,WB=g.WB*12,x=g.hitchX*12;
  const OH=Math.max(6,+t.oh||48),a=(WB+OH)/WB,b=OH/WB,sag=Math.max(.1,+t.sag||1.5),kR=1000*(a*a+b*b/1.15)/sag,kF=kR*1.15;
  const F0=t.curb*t.fp/100,R0=t.curb-F0,dF=(c.F-F0)/kF,dR=(c.R-R0)/kR,drop=dF+(dR-dF)*x/WB;// in, + = lower
  const base=r.type==='bp'?(+t.hitchh||ballDef(t)):(+t.floorh||36)+hitchHead(r),cpl=+r.cplh||cplDef(r);
  const exact=cpl-.5-(base-drop),rec=Math.round(exact);// ball (or hitch) setting that leaves the coupler 1/2 in low
- const set=r.type!=='bp'?0:o.mount!=null?o.mount:S.hitch.mount!=null&&S.hitch.mount!==''?+S.hitch.mount:rec;
+ const mode=r.type!=='bp'?'':hitchMode(),set=r.type!=='bp'?0:o.mount!=null?o.mount:mode==='std'?0:mode==='custom'&&S.hitch.mount!=null&&S.hitch.mount!==''?+S.hitch.mount:rec;
  const ball=base+set-drop,off=ball-cpl,Lc=Math.max(24,(g.axleX-g.hitchX)*12),th=Math.atan2(off,Lc),deg=th*180/Math.PI;
  // raised mass: empty trailer (frame, floor, walls) and every item on it, measured above the axle centres
  let mz=r.dry*Math.max(4,(+r.dh||18)+(+r.ih>0?r.ih*.35:4)-LV.axleH);for(const it of c.items)if(it.zone==='trailer')mz+=it.w*Math.max(1,(+r.dh||18)+itemH(it)*6-LV.axleH);
@@ -150,7 +153,7 @@ function levelOf(c,o={}){if(c.none)return null;const t=c.t,r=c.r,g=c.g,WB=g.WB*1
  const band=off>=LV.ideal[0]&&off<=LV.ideal[1]?'ok':off>=LV.ok[0]&&off<=LV.ok[1]?'near':'off';
  const lim=k=>Math.atan2(k,Lc)*180/Math.PI;
  let rail=null;if(r.type==='fw')rail=ball+16-((+t.floorh||36)+(+t.cargoh||20)-drop);// pin box overhang to bed rails, in
- return{type:r.type,base,drop,exact,rec,set,auto:!(S.hitch.mount!=null&&S.hitch.mount!==''&&r.type==='bp'),ball,cpl,off,Lc,deg,dTW,axl,band,rail,sweet:[lim(LV.ideal[0]),lim(LV.ideal[1])],okDeg:[lim(LV.ok[0]),lim(LV.ok[1])]}}
+ return{type:r.type,base,drop,exact,rec,set,auto:r.type==='bp'&&set===rec&&mode!=='custom'&&mode!=='std',mode,ball,cpl,off,Lc,deg,dTW,axl,band,rail,sweet:[lim(LV.ideal[0]),lim(LV.ideal[1])],okDeg:[lim(LV.ok[0]),lim(LV.ok[1])]}}
 // the planner's weights, with the trailer's pitch folded into tongue weight (one correction pass is plenty)
 function compute(o={}){const c0=compute0(o);if(c0.none||o.noLevel)return c0;const lv=levelOf(c0);
  if(Math.abs(lv.dTW)<1){c0.level=lv;return c0}
@@ -604,9 +607,12 @@ function buildForms(){setTimeout(renderMy);
  if(!noTr(r)){$('#c-hw').oninput=e=>{S.hw=+e.target.value||0;save();render(false)};$('#c-wdh').onchange=e=>{S.wdh.on=e.target.checked;save();render(false)};
  $('#c-f').oninput=e=>{S.wdh.f=clamp(+e.target.value||0,0,100);save();render(false)};
   if($('#c-mount'))$('#c-mount').oninput=e=>{S.hitch.mount=e.target.value===''?null:clamp(+e.target.value||0,-14,14);save();render(false)};
-  if($('#c-head'))$('#c-head').oninput=e=>{S.hitch.head=e.target.value===''?null:clamp(+e.target.value||0,0,30);save();render(false)};
-  if($('#c-rec'))$('#c-rec').onclick=()=>{const lv=compute().level;if(!lv)return;S.hitch.mount=lv.rec;$('#c-mount').value=lv.rec;save();render(false)}}
+  if($('#c-head'))$('#c-head').oninput=e=>{S.hitch.head=e.target.value===''?null:clamp(+e.target.value||0,0,30);save();render(false)}}
 }
+// ball mount choice (cab card and the level gauge): recommended drop/rise, standard flat mount, or the user's own
+function setHitchMode(m){S.hitch.mode=m;if(m==='custom'&&(S.hitch.mount==null||S.hitch.mount==='')){const lv=compute().level;S.hitch.mount=lv?lv.rec:0}save();buildForms();render(false)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hmode]');if(b)setHitchMode(b.dataset.hmode)});
+function hmodeBtns(){const m=hitchMode();return`<div class="hmode" role="group" aria-label="Ball mount">${[['rec','Recommended','The recommended drop or rise for a level trailer'],['std','No drop','A standard flat mount: the truck\'s stock receiver and ball height'],['custom','My mount','The drop or rise of the mount you have']].map(([k,t,d])=>`<button type="button" data-hmode="${k}" aria-pressed="${m===k}" title="${d}">${t}</button>`).join('')}</div>`}
 // category filter buttons under each search box: none pressed = every type; several can be pressed at once
 // search words match the start of a word ("ram" finds Ram, not body-on-frame); word lists are cached per model
 const hayCache=new WeakMap(),wordsOf=(t,f)=>{let v=hayCache.get(t);if(!v){v=f().split(/[\s,·()/]+/).filter(Boolean);hayCache.set(t,v)}return v};
@@ -617,13 +623,14 @@ function chips(box,names,full,on,counts){const el=$(box);if(!el)return;
 function toggleCat(kind,k){const L=S.filt[kind];S.filt[kind]=!k?[]:L.includes(k)?L.filter(x=>x!==k):L.concat(k);save();kind==='truck'?truckOpts($('#tSearch').value):trailerOpts()}
 // hitch setup fields in the cab card: the ball mount actually used (bumper pull), or the gooseneck ball / fifth-wheel
 // saddle height above the bed floor
-function hitchFields(r){if(r.type==='bp')return`<label>Ball mount rise (+) or drop (−) <small>(in, blank = recommended)</small><input id="c-mount" type="number" step="0.5" min="-14" max="14" inputmode="decimal" value="${S.hitch.mount??''}" placeholder="recommended"></label><div class="hitch-rec"><button type="button" id="c-rec">Use the recommended mount</button></div>`;
+function hitchFields(r){if(r.type==='bp')return`<div class="hitch-mode"><span class="lbl">Ball mount for leveling</span>${hmodeBtns()}</div>${hitchMode()==='custom'?`<label>My ball mount: rise (+) or drop (−) <small>(in)</small><input id="c-mount" type="number" step="0.5" min="-14" max="14" inputmode="decimal" value="${S.hitch.mount??''}"></label>`:''}`;
  return fld('c-head',r.type==='gn'?'Gooseneck ball height above the bed floor':'Fifth-wheel hitch height above the bed floor','in',S.hitch.head??(r.type==='gn'?4.5:16),r.type==='gn'?'top of the ball':'top of the saddle; most hitches adjust about 15-21 in')}
 // ---------- the ticket's level gauge ----------
 const inch=v=>{const a=Math.abs(v);return(Math.round(a*2)/2).toString().replace(/\.5$/,'½').replace(/^0½/,'½')+' in'};
 function mountTxt(v){return v<0?`${inch(-v)} drop`:v>0?`${inch(v)} rise`:'flat (no drop) mount'}
 function levelAdvice(lv){const need=lv.exact-(lv.type==='bp'?lv.set:0),r=Math.round(need*2)/2;
- if(lv.type==='bp'){if(lv.auto)return`Recommended ball mount: <b>${mountTxt(lv.rec)}</b> (exact ${lv.exact>=0?'+':'−'}${Math.abs(lv.exact).toFixed(1)} in). The gauge assumes it; enter the mount you actually use under Truck, trailer and cab details to check it.`;
+ if(lv.type==='bp'){if(lv.mode==='std'){const off=lv.off;return lv.band==='ok'?'With a standard flat mount (no drop or rise) the trailer already sits level.':`With a standard flat mount (no drop or rise) the coupler is ${inch(Math.abs(off))} ${off>0?'high (nose up)':'low (nose down)'}. A <b>${mountTxt(lv.rec)}</b> would level it; choose “Recommended” to plan with that.`}
+  if(lv.auto)return`Recommended ball mount: <b>${mountTxt(lv.rec)}</b> (exact ${lv.exact>=0?'+':'−'}${Math.abs(lv.exact).toFixed(1)} in). The gauge assumes it. Choose “No drop” to see the trailer on the truck's stock receiver and ball, or “My mount” to check the one you have.`;
   return lv.band==='ok'?`Your ${mountTxt(lv.set)} keeps it level.`:`Your ${mountTxt(lv.set)} is ${inch(need)} ${need>0?'too low':'too high'}: use a <b>${mountTxt(lv.rec)}</b> instead.`}
  if(Math.abs(r)<.5||lv.band==='ok')return lv.type==='gn'?'The gooseneck height is right.':'The fifth-wheel hitch height is right.';
  return lv.type==='gn'?(r>0?`<b>Lower the gooseneck coupler about ${inch(r)}</b> (or raise the ball) so the trailer sits level.`:`<b>Raise the gooseneck coupler about ${inch(r)}</b> so the trailer sits level.`)
@@ -642,9 +649,9 @@ function levelSvg(lv){// protractor scaled to the trailer: the acceptable band f
  return`<svg viewBox="0 0 300 142" class="lv-svg" role="img" aria-label="Trailer pitch ${lv.deg.toFixed(1)} degrees; sweet spot ${lv.sweet[0].toFixed(1)} to ${lv.sweet[1].toFixed(1)} degrees">${s}</svg>`}
 function levelHtml(c){const lv=c.level,cls={ok:'ok',near:'warn',off:'bad'}[lv.band],dir=Math.abs(lv.off)<.25?'Level':lv.off>0?'Nose up':'Nose down';
  const what=lv.type==='bp'?'Ball':lv.type==='gn'?'Gooseneck ball':'Fifth-wheel saddle',cw=lv.type==='fw'?'pin plate':'coupler';
- return`<div class="lv-h"><span>Trailer level ${iBtn('level')}</span><b class="${cls}">${dir} ${Math.abs(lv.deg).toFixed(1)}°</b></div>${iTxt('level')}${levelSvg(lv)}
+ return`<div class="lv-h"><span>Trailer level ${iBtn('level')}</span><b class="${cls}">${dir} ${Math.abs(lv.deg).toFixed(1)}°</b></div>${iTxt('level')}${lv.type==='bp'?hmodeBtns():''}${levelSvg(lv)}
 <p class="lv-t ${cls}">${{ok:'In the sweet spot',near:'Close: within the acceptable range',off:'Out of range'}[lv.band]}: ${Math.abs(lv.off)<.25?`${cw} at level height`:`${cw} ${inch(lv.off)} ${lv.off>=0?'high':'low'}`} at the hitch (sweet spot ${lv.sweet[0].toFixed(1)}° to +${lv.sweet[1].toFixed(1)}°, slightly nose down).</p>
-<p class="lv-t">${what} ${lv.base.toFixed(1)} in unloaded${lv.type==='bp'&&lv.set?`, ${mountTxt(lv.set)}`:''}, squats ${lv.drop.toFixed(1)} in under this load → <b>${lv.ball.toFixed(1)} in</b>; the trailer is level with the ${cw} at ${lv.cpl} in.</p>
+<p class="lv-t">${what} ${lv.base.toFixed(1)} in unloaded${lv.type==='bp'?`, ${lv.mode==='std'?'standard flat mount':mountTxt(lv.set)}`:''}, squats ${lv.drop.toFixed(1)} in under this load → <b>${lv.ball.toFixed(1)} in</b>; the trailer is level with the ${cw} at ${lv.cpl} in.</p>
 <p class="lv-t">${levelAdvice(lv)}</p>
 ${Math.abs(lv.dTW)>=5?`<p class="lv-t">Pitch ${lv.dTW<0?'takes':'adds'} about ${fmt(Math.abs(Math.round(lv.dTW)))} lb ${lv.dTW<0?'off':'to'} the tongue (included above).</p>`:''}
 ${lv.axl?`<p class="lv-t ${lv.axl.cap&&Math.max(lv.axl.front,lv.axl.rear)>lv.axl.cap?'bad':''}">Trailer axles about ${fmt(Math.round(lv.axl.front))} lb front / ${fmt(Math.round(lv.axl.rear))} lb rear (each rated ${fmt(lv.axl.cap)} lb).</p>`:''}
@@ -1073,7 +1080,7 @@ async function buildPdf(){
  table(['Measure','Weight','Rating','Use','Status'],(c.none?[]:[['Tongue weight',fmt(c.TW)+' lb',`${range(r)[0]}-${range(r)[1]}% target`,c.twPct.toFixed(1)+'%',(()=>{const[lo,hi]=range(r);const s=c.twPct<lo||c.twPct>hi+5?'bad':c.twPct>hi?'warn':'ok';return[{ok:'OK',warn:'High',bad:c.twPct<lo?'Low':'Too high'}[s],scol[s]]})()]]).concat(rowsFor(c).map(([n,v,cap,,wa])=>{const s=status(v,cap,wa);return[n,fmt(v)+' lb',fmt(cap)+' lb',Math.round(v/cap*100)+'%',[{ok:'OK',warn:'Near limit',bad:'OVER'}[s],scol[s]]]})),[160,85,95,55,-(CW-395)]);
  if(!c.none)para(`Side-to-side balance: ${sideTxt(c)}.${c.g.conv?` Tongue lifts ${fmt(c.unloaded)} lb off the steer axle${S.wdh.on?`; WDH restores ${fmt(c.unloaded-c.frontLoss)} lb`:''}.`:''}`,9.5);
  if(c.level){const lv=c.level;head('Hitch height and trailer level');
-  table(['Measure','Value'],[[lv.type==='bp'?'Ball height, unloaded (flat mount)':lv.type==='gn'?'Gooseneck ball height, unloaded':'Fifth-wheel saddle height, unloaded',lv.base.toFixed(1)+' in'],...(lv.type==='bp'?[['Ball mount',lv.auto?mountTxt(lv.rec)+' (recommended)':mountTxt(lv.set)]]:[]),['Truck squat at the hitch under this load',lv.drop.toFixed(1)+' in'],['Loaded height',lv.ball.toFixed(1)+' in'],[lv.type==='fw'?'Pin plate height, trailer level':'Coupler height, trailer level',lv.cpl+' in'],['Trailer pitch',`${lv.off>=0?'nose up':'nose down'} ${Math.abs(lv.deg).toFixed(1)} deg (${Math.abs(lv.off).toFixed(1)} in ${lv.off>=0?'high':'low'}); sweet spot ${lv.sweet[0].toFixed(1)} to +${lv.sweet[1].toFixed(1)} deg`],['Recommendation',levelAdvice(lv).replace(/<[^>]+>/g,'')],...(Math.abs(lv.dTW)>=5?[['Pitch effect on tongue weight',(lv.dTW>0?'+':'-')+fmt(Math.abs(Math.round(lv.dTW)))+' lb (included)']]:[]),...(lv.axl?[['Trailer axles front / rear',fmt(Math.round(lv.axl.front))+' / '+fmt(Math.round(lv.axl.rear))+' lb (each rated '+fmt(lv.axl.cap)+')']]:[]),...(lv.rail!=null?[['Bed-rail clearance under the overhang',lv.rail.toFixed(1)+' in (keep 6+)']]:[])],[220,CW-220])}
+  table(['Measure','Value'],[[lv.type==='bp'?'Ball height, unloaded (flat mount)':lv.type==='gn'?'Gooseneck ball height, unloaded':'Fifth-wheel saddle height, unloaded',lv.base.toFixed(1)+' in'],...(lv.type==='bp'?[['Ball mount',lv.mode==='std'?'Standard flat mount (no drop or rise); '+mountTxt(lv.rec)+' would level it':lv.auto?mountTxt(lv.rec)+' (recommended)':mountTxt(lv.set)]]:[]),['Truck squat at the hitch under this load',lv.drop.toFixed(1)+' in'],['Loaded height',lv.ball.toFixed(1)+' in'],[lv.type==='fw'?'Pin plate height, trailer level':'Coupler height, trailer level',lv.cpl+' in'],['Trailer pitch',`${lv.off>=0?'nose up':'nose down'} ${Math.abs(lv.deg).toFixed(1)} deg (${Math.abs(lv.off).toFixed(1)} in ${lv.off>=0?'high':'low'}); sweet spot ${lv.sweet[0].toFixed(1)} to +${lv.sweet[1].toFixed(1)} deg`],['Recommendation',levelAdvice(lv).replace(/<[^>]+>/g,'')],...(Math.abs(lv.dTW)>=5?[['Pitch effect on tongue weight',(lv.dTW>0?'+':'-')+fmt(Math.abs(Math.round(lv.dTW)))+' lb (included)']]:[]),...(lv.axl?[['Trailer axles front / rear',fmt(Math.round(lv.axl.front))+' / '+fmt(Math.round(lv.axl.rear))+' lb (each rated '+fmt(lv.axl.cap)+')']]:[]),...(lv.rail!=null?[['Bed-rail clearance under the overhang',lv.rail.toFixed(1)+' in (keep 6+)']]:[])],[220,CW-220])}
  head('Warnings');if(L.length)L.forEach(([s,m])=>para((s==='bad'?'[FAIL] ':s==='info'?'[NOTE] ':'[WARN] ')+m,10,false,scol[s]||[93,101,107]));else para(c.none?'No warnings. Every truck rating is within limits.':'No warnings. Every rating is within limits and tongue weight is in range.',10,false,scol.ok);
  if(S.pdf.tickets){let TK=[];try{TK=TowDB.user.listTickets()}catch(e){}
   if(TK.length){head('Scale tickets');const lbs=v=>v==null||v===''?'-':fmt(+v);
