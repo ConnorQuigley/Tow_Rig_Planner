@@ -35,7 +35,22 @@ On a phone, open the hosted link in Safari or Chrome. File previewers (iPhone Fi
 index.html                     Page markup
 css/styles.css                 Styles
 js/db.js                       Database layer: loads SQLite, reads the library, saves your plans
-js/app.js                      Planner logic (calculations, load plan, rigging, route, rentals, PDF)
+js/app/                        Planner logic, one file per area (edit these, not js/app.js):
+  01-boot.js                     Start-up: opens the database, small helpers
+  02-library-and-state.js        Reference library, truck/trailer defaults, the saved plan
+  03-calculations.js             Geometry, axle weights, hitch height and trailer level, checks, packing
+  04-load-plan.js                Plan view, dragging, 3D view switch, selected item
+  05-ticket-and-setup.js         Weight ticket, truck/trailer pickers and forms, level gauge
+  06-finders.js                  Ideal-setup finders
+  07-route-and-laws.js           Route planning and state towing laws
+  08-rentals.js                  Rental options and prices
+  09-rigging-and-checklist.js    Tie-downs, rigging and checklists
+  10-report-pdf.js               PDF report, text report, load sheet
+  11-bulk-loads.js               Loose loads (gravel, mulch, ...)
+  12-render.js                   Refreshing every section, init()
+  13-my-trailers.js              Saved trailers
+  14-panels-and-startup.js       Reset, footer, collapsible sections and drawers, start-up
+js/app.js                      Generated: the js/app/ files joined in order (npm run build:app)
 js/plan3d.js                   3D load plan (three.js scene, orbit camera, drag-to-place cargo)
 js/tickets.js                  Scale tickets: photo capture, on-device text reading (Tesseract.js), ticket catalog and comparisons
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
@@ -85,7 +100,7 @@ Views `v_trucks` and `v_trailers` join in category labels and derived values. Tr
 **Everything else:**
 
 1. Edit `db/seed.sql`, `db/seed_dimensions.sql`, `db/seed_heights.sql`, `db/seed_hitch.sql` (or `db/schema.sql`).
-2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks), stamps version tags on the CSS, JS and database links in `index.html` so browsers don't mix new and cached files, and rebuilds the offline file. After editing only `css/` or `js/`, run `npm run stamp && npm run build:offline`.
+2. `npm run build` rebuilds `data/towplanner.sqlite` (with foreign-key and sanity checks), stamps version tags on the CSS, JS and database links in `index.html` so browsers don't mix new and cached files, and rebuilds the offline file. After editing only `css/` or `js/`, run `npm run build:app && npm run stamp && npm run build:offline`.
 3. Commit the `db/` changes together with the rebuilt files.
 
 ## Data and accuracy

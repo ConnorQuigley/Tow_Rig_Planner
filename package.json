@@ -9,10 +9,12 @@
   },
   "scripts": {
     "start": "node tools/serve.mjs",
+    "build:app": "node tools/build-app.mjs",
     "build:db": "node --no-warnings tools/build-db.mjs",
     "build:offline": "node tools/build-offline.mjs",
     "import:trailers": "node tools/import-trailers.mjs",
-    "build": "npm run build:db && npm run stamp && npm run build:offline",
-    "stamp": "node tools/stamp.mjs"
+    "build": "npm run build:app && npm run build:db && npm run stamp && npm run build:offline",
+    "stamp": "node tools/stamp.mjs",
+    "check": "node tools/build-app.mjs --check"
   }
 }
