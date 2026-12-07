@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      # The built files (js/app.js, the database, index.html stamps, the offline page) are committed and served as is
+      # by GitHub Pages, so a change that forgot to rebuild them fails here.
+      - name: Built files are up to date
+        run: git diff --exit-code --stat || (echo "::error::Run npm run build and commit the result" && exit 1)

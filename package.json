@@ -15,6 +15,7 @@
     "import:trailers": "node tools/import-trailers.mjs",
     "build": "npm run build:app && npm run build:db && npm run stamp && npm run build:offline",
     "stamp": "node tools/stamp.mjs",
-    "check": "node tools/build-app.mjs --check"
+    "check": "node tools/build-app.mjs --check",
+    "test": "node --test test/*.test.mjs"
   }
 }
