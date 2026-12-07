@@ -14,7 +14,7 @@
 <meta name="application-name" content="Tow Rig Planner">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=f3ffe799ce">
+<link rel="stylesheet" href="css/styles.css?v=6fc8444397">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><picture><source media="screen and (prefers-color-scheme: dark)" srcset="img/brand/logo-mark-dark.webp?v=a520d33570" width="480" height="269"><img class="boot-logo" src="img/brand/logo-mark.png?v=9f4a5aec2e" width="480" height="266" alt=""></picture><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -44,7 +44,7 @@
 </div>
 <div id="tInfo" class="hint"></div>
 <div class="drawer-btns"><button type="button" class="pri" data-drawer="details" aria-controls="details" aria-expanded="false">View or edit truck and trailer</button><button type="button" data-drawer="finder" aria-controls="finder" aria-expanded="false">Find the ideal setup</button></div>
-<div class="sec-all"><span class="hint">Sections:</span><button id="secOpen" type="button">Expand all</button><button id="secClose" type="button">Collapse all</button></div>
+<div class="sec-all"><button id="tourBtn" type="button" class="tour-btn">Take the tour</button><span class="hint">Sections:</span><button id="secOpen" type="button">Expand all</button><button id="secClose" type="button">Collapse all</button></div>
 </div></header>
 
 <section class="band bg-card drawer" id="details" hidden><div class="wrap">
@@ -276,6 +276,7 @@
 <script src="js/db.js?v=a5c383a802" data-db-version="e7b2fec38e"></script>
 <script src="js/plan3d.js?v=0dfbaf3008"></script>
 <script src="js/tickets.js?v=aedb737a85"></script>
-<script src="js/app.js?v=6d916d4956"></script>
+<script src="js/tour.js?v=5821cf15f7"></script>
+<script src="js/app.js?v=a99af05979"></script>
 </body>
 </html>
