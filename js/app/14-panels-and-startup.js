@@ -68,5 +68,9 @@ addEventListener('hashchange',hashOpen);hashOpen();if(location.hash){const t=doc
 let secPrint=null;addEventListener('beforeprint',()=>{secPrint=secs.filter(o=>o.el.classList.contains('closed'));secPrint.forEach(o=>setSec(o,true,true))});
 addEventListener('afterprint',()=>{if(secPrint)secPrint.forEach(o=>setSec(o,false,true));secPrint=null});
 try{if(localStorage.getItem(VIEW_KEY)==='3d')setView(true)}catch(e){}
+// guided tour (js/tour.js): the header button, and an offer to new visitors
+if(window.TowTour){const tour=TowTour({reveal:el=>openSec(el),noTrailer:()=>noTr(),panels:()=>panelsOpen.slice(),
+  restorePanels:L=>{if(L)document.querySelectorAll('.drawer,.lpanel').forEach(el=>{if(!el.hidden!==L.includes(el.id))showPanel(el.id,L.includes(el.id))})}});
+ $('#tourBtn').onclick=()=>tour.start();if(firstRun)setTimeout(()=>tour.offer(),900)}
 boot.hidden = true;
 })();

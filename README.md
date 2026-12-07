@@ -55,6 +55,7 @@ js/app/                        Planner logic, one file per area (edit these, not
 js/app.js                      Generated: the js/app/ files joined in order (npm run build:app)
 js/plan3d.js                   3D load plan (three.js scene, orbit camera, drag-to-place cargo)
 js/tickets.js                  Scale tickets: photo capture, on-device text reading (Tesseract.js), ticket catalog and comparisons
+js/tour.js                     Guided tour: step-by-step walkthrough (Take the tour button; offered once to new visitors)
 db/schema.sql                  Reference database schema (tables, keys, constraints, views)
 db/seed.sql                    Reference data: edit this to add or fix trucks, trailers, laws, etc.
 db/seed_dimensions.sql         Bed / cargo widths, wheel-well widths, body widths and cab position per vehicle
