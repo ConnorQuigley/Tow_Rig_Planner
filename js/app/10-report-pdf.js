@@ -87,7 +87,7 @@ async function buildPdf(){
  // checklist sheet: each checklist gets a full page; the sheet always starts on an odd page so in
  // two-sided printing the pre-trip checklist is the front and the rigging checklist the back of one
  // loose sheet, no matter how long the pages before it run.
- const lists=[];if(S.pdf.check)lists.push(['Pre-trip gear checklist',CHECK,S.check,ckKey,'items checked']);if(S.pdf.rig)lists.push(['Rigging checklist',RCHECK,S.rck,rkKey,'rigging checks ticked']);
+ const lists=[];if(S.pdf.check)lists.push(['Pre-trip gear checklist',ckGroups(),S.check,ckKey,'items checked']);if(S.pdf.rig)lists.push(['Rigging checklist',RCHECK,S.rck,rkKey,'rigging checks ticked']);
  if(lists.length){
   doc.addPage();if(doc.getNumberOfPages()%2===0){font(10,false,[150,156,161]);doc.text('This page intentionally left blank so the checklists print on their own sheet.',PW/2,PH/2,{align:'center'});doc.addPage()}
   const TOP=M+40,BOT=PH-118;// room under the list for the tally and signature lines
@@ -114,7 +114,7 @@ $('#pdfGo').onclick=async()=>{const m=$('#pdfMsg'),b=$('#pdfGo');b.disabled=true
  try{const{blob,name}=await buildPdf();const res=await DL.save({filename:name,data:blob});m.textContent=res.status==='delivered'?'PDF sent.':'PDF saved: '+name}
  catch(e){const code=e&&e.code;m.textContent=code==='declined'?'Save cancelled.':code==='rate_limited'?'A save prompt is already open. Try again in a moment.':code==='host_unavailable'?'This app can\'t save files. Open the planner in a browser or on a computer to save the PDF.':'The PDF couldn\'t be saved'+(code?' ('+code+')':'')+'. You can copy the report as text instead.'}
  finally{b.disabled=false}};
-$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;CHECK.forEach(([h,l,fl],g)=>l.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;if(S.check[ckKey(g,i)])d++}));
+$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;ckGroups().forEach(([h,l,fl],g)=>l.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;if(S.check[ckKey(g,i)])d++}));
  const txt=`TOW RIG REPORT ${st.id}\nCreated ${st.txt} (${st.tz})\n${verdict(checks(c))[0]}\n`+[['Prepared for',mt.name],['Rental',mt.rent],['Reservation',mt.res],['Truck unit',mt.truck],['Trailer unit',mt.trailer],['Pickup',mt.pick],['Return',mt.ret],['Notes',mt.notes]].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')+'\n\n'+summaryText(c)+(lastStates?`\n\nRoute: ${lastStates.states.join(' > ')} (~${fmt(lastStates.mi)} mi)`:'')+`\nChecklist: ${d} of ${n} checked`;
  copyText(txt,e.target,'Copy report as text')};
 

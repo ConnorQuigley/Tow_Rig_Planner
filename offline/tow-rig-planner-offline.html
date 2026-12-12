@@ -100,6 +100,8 @@ pre,.scroll{overflow-x:auto}
 .cl label{display:flex;align-items:flex-start;gap:0;min-height:40px;padding:6px 0;font-weight:400;font-size:15px;color:var(--ink);border-bottom:1px solid var(--line);cursor:pointer}
 .cl input{margin-top:1px}
 .cl label:has(input:checked){color:var(--mute);text-decoration:line-through}
+.cl .my{display:flex;align-items:stretch}.cl .my label{flex:1}.cl .my-del{display:flex;align-items:center;justify-content:center;min-height:40px;min-width:44px;padding:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--mute);font-size:20px;line-height:1}.cl .my-del:hover{color:var(--red)}
+.cl-add{margin-top:8px}.cl-add label{font-weight:600}.cl-add .btns{margin-top:6px}.cl-add input{flex:1 1 240px;min-width:0;width:auto;margin-top:0}.cl-add .hint{margin:6px 0 0;min-height:1.2em}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 16px}.prog div{height:100%;background:var(--grn)}
 .road table{color:#e7ebee}.road th{color:#aab3b9}.road th,.road td{border-color:#3b4247}
 .road details{margin-top:12px;border-top:1px solid #3b4247}.road .stack td::before{color:#aab3b9}
@@ -506,6 +508,7 @@ body.acct-open{overflow:hidden}body.acct-open .fab{display:none}
 <p class="sub">Tick items off at pickup or before you leave. Your ticks are saved on this device and can go into the PDF report with a sign-off line, which helps when you return a rental.</p>
 <div id="clProg"></div>
 <div class="cl" id="clList"></div>
+<form class="cl-add" id="clAdd"><label for="clNew">Add your own check</label><div class="btns"><input id="clNew" maxlength="120" autocomplete="off" placeholder="e.g. Spare bulbs and fuses"><button class="pri" type="submit">Add check</button></div><p class="hint" id="clAddMsg" aria-live="polite"></p></form>
 <div class="btns"><button id="clReset">Clear all ticks</button></div>
 </div></section>
 
@@ -3691,7 +3694,7 @@ function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
  if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
  items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.3},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.3},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
- route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,filt:{truck:[],trailer:[]},hitch:{mount:null,head:null},find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
+ route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,filt:{truck:[],trailer:[]},hitch:{mount:null,head:null},find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{},myck:[]});
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 const firstRun=!S;// no saved plan yet: a new visitor (offered the tour)
@@ -3701,6 +3704,7 @@ if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')
 if(!S.hitch||typeof S.hitch!=='object')S.hitch={mount:null,head:null};
 if(!S.filt||!Array.isArray(S.filt.truck)||!Array.isArray(S.filt.trailer))S.filt={truck:[],trailer:[]};
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
+S.myck=myCkClean(S.myck);
 const save=()=>{try{TowDB.user.savePlan(S)}catch(e){console.error(e)}};
 let sel=null,V=false,lastStates=null,p3on=false,tickets=null;
 
@@ -4631,13 +4635,29 @@ $('#gOut').addEventListener('change',e=>{const id=e.target.dataset.rkKind;if(id=
 $('#rcList').addEventListener('change',e=>{const k=e.target.dataset.rk;if(!k)return;S.rck[k]=e.target.checked;save();renderRigCheck()});
 $('#rcReset').onclick=()=>{S.rck={};save();renderRigCheck()};
 // ---------- checklist ----------
-const ckKey=(g,i)=>g+'.'+i;
+// Your own checks: S.myck is a list of {id, t} shown as the last group of the gear checklist. Their ticks live in
+// S.check under 'my.<id>', so "Clear all ticks" clears them and they print and tally with the rest.
+function myCkText(v){return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,120)}
+function myCkClean(list){const out=[],seen=new Set();
+ for(const x of Array.isArray(list)?list:[]){const t=myCkText(x&&x.t),id=x?Math.floor(+x.id):0;if(!t||!(id>0)||seen.has(id))continue;seen.add(id);out.push({id,t})}
+ return out}
+// adds a check to the list and returns it, or null when the text is blank or already on the list
+function myCkAdd(list,text){const t=myCkText(text);if(!t||list.some(x=>x.t.toLowerCase()===t.toLowerCase()))return null;
+ const it={id:Math.max(0,...list.map(x=>x.id))+1,t};list.push(it);return it}
+const ckGroups=()=>S.myck.length?[...CHECK,['Your own checks',S.myck.map(x=>x.t)]]:CHECK;
+const ckKey=(g,i)=>g<CHECK.length?g+'.'+i:'my.'+S.myck[i].id;
 function renderChecklist(){let n=0,d=0;const none=noTr();
- $('#clList').innerHTML=CHECK.map(([h,list,fl],g)=>{const rows=list.map((x,i)=>{if(none&&fl&&fl[i])return'';n++;const on=!!S.check[ckKey(g,i)];if(on)d++;return`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`}).join('');return rows?`<section><h3>${esc(h)}</h3>${rows}</section>`:''}).join('')+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
+ $('#clList').innerHTML=ckGroups().map(([h,list,fl],g)=>{const mine=g>=CHECK.length,rows=list.map((x,i)=>{if(none&&fl&&fl[i])return'';n++;const on=!!S.check[ckKey(g,i)];if(on)d++;const row=`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`;
+  return mine?`<div class="my">${row}<button type="button" class="my-del" data-myck-del="${S.myck[i].id}" aria-label="Remove ${esc(x)}" title="Remove this check">×</button></div>`:row}).join('');return rows?`<section><h3>${esc(h)}</h3>${rows}</section>`:''}).join('')+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
  $('#clProg').innerHTML=`<b>${d} of ${n} checked</b><div class="prog"><div style="width:${d/n*100}%"></div></div>`}
 $('#clList').addEventListener('change',e=>{const k=e.target.dataset.ck;if(!k)return;S.check[k]=e.target.checked;save();renderChecklist()});
+$('#clList').addEventListener('click',e=>{const b=e.target.closest('[data-myck-del]');if(!b)return;const id=+b.dataset.myckDel;
+ S.myck=S.myck.filter(x=>x.id!==id);delete S.check['my.'+id];save();renderChecklist();$('#clAddMsg').textContent='Check removed.'});
+$('#clAdd').addEventListener('submit',e=>{e.preventDefault();const f=$('#clNew'),m=$('#clAddMsg'),t=myCkText(f.value);
+ if(!t){m.textContent='Type a check to add.';return}
+ if(!myCkAdd(S.myck,t)){m.textContent='That check is already on the list.';return}
+ f.value='';m.textContent='Added to "Your own checks".';save();renderChecklist()});
 $('#clReset').onclick=()=>{S.check={};save();renderChecklist()};
-
 // js/app/10-report-pdf.js — report details, the PDF report, copy-as-text report and the load sheet.
 // ---------- report / PDF ----------
 const META=[['mName','name'],['mRent','rent'],['mRes','res'],['mTruck','truck'],['mTrailer','trailer'],['mPick','pick'],['mRet','ret'],['mNotes','notes']];
@@ -4727,7 +4747,7 @@ async function buildPdf(){
  // checklist sheet: each checklist gets a full page; the sheet always starts on an odd page so in
  // two-sided printing the pre-trip checklist is the front and the rigging checklist the back of one
  // loose sheet, no matter how long the pages before it run.
- const lists=[];if(S.pdf.check)lists.push(['Pre-trip gear checklist',CHECK,S.check,ckKey,'items checked']);if(S.pdf.rig)lists.push(['Rigging checklist',RCHECK,S.rck,rkKey,'rigging checks ticked']);
+ const lists=[];if(S.pdf.check)lists.push(['Pre-trip gear checklist',ckGroups(),S.check,ckKey,'items checked']);if(S.pdf.rig)lists.push(['Rigging checklist',RCHECK,S.rck,rkKey,'rigging checks ticked']);
  if(lists.length){
   doc.addPage();if(doc.getNumberOfPages()%2===0){font(10,false,[150,156,161]);doc.text('This page intentionally left blank so the checklists print on their own sheet.',PW/2,PH/2,{align:'center'});doc.addPage()}
   const TOP=M+40,BOT=PH-118;// room under the list for the tally and signature lines
@@ -4754,7 +4774,7 @@ $('#pdfGo').onclick=async()=>{const m=$('#pdfMsg'),b=$('#pdfGo');b.disabled=true
  try{const{blob,name}=await buildPdf();const res=await DL.save({filename:name,data:blob});m.textContent=res.status==='delivered'?'PDF sent.':'PDF saved: '+name}
  catch(e){const code=e&&e.code;m.textContent=code==='declined'?'Save cancelled.':code==='rate_limited'?'A save prompt is already open. Try again in a moment.':code==='host_unavailable'?'This app can\'t save files. Open the planner in a browser or on a computer to save the PDF.':'The PDF couldn\'t be saved'+(code?' ('+code+')':'')+'. You can copy the report as text instead.'}
  finally{b.disabled=false}};
-$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;CHECK.forEach(([h,l,fl],g)=>l.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;if(S.check[ckKey(g,i)])d++}));
+$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;ckGroups().forEach(([h,l,fl],g)=>l.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;if(S.check[ckKey(g,i)])d++}));
  const txt=`TOW RIG REPORT ${st.id}\nCreated ${st.txt} (${st.tz})\n${verdict(checks(c))[0]}\n`+[['Prepared for',mt.name],['Rental',mt.rent],['Reservation',mt.res],['Truck unit',mt.truck],['Trailer unit',mt.trailer],['Pickup',mt.pick],['Return',mt.ret],['Notes',mt.notes]].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')+'\n\n'+summaryText(c)+(lastStates?`\n\nRoute: ${lastStates.states.join(' > ')} (~${fmt(lastStates.mi)} mi)`:'')+`\nChecklist: ${d} of ${n} checked`;
  copyText(txt,e.target,'Copy report as text')};
 

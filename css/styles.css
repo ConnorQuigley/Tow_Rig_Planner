@@ -84,6 +84,8 @@ pre,.scroll{overflow-x:auto}
 .cl label{display:flex;align-items:flex-start;gap:0;min-height:40px;padding:6px 0;font-weight:400;font-size:15px;color:var(--ink);border-bottom:1px solid var(--line);cursor:pointer}
 .cl input{margin-top:1px}
 .cl label:has(input:checked){color:var(--mute);text-decoration:line-through}
+.cl .my{display:flex;align-items:stretch}.cl .my label{flex:1}.cl .my-del{display:flex;align-items:center;justify-content:center;min-height:40px;min-width:44px;padding:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--mute);font-size:20px;line-height:1}.cl .my-del:hover{color:var(--red)}
+.cl-add{margin-top:8px}.cl-add label{font-weight:600}.cl-add .btns{margin-top:6px}.cl-add input{flex:1 1 240px;min-width:0;width:auto;margin-top:0}.cl-add .hint{margin:6px 0 0;min-height:1.2em}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 16px}.prog div{height:100%;background:var(--grn)}
 .road table{color:#e7ebee}.road th{color:#aab3b9}.road th,.road td{border-color:#3b4247}
 .road details{margin-top:12px;border-top:1px solid #3b4247}.road .stack td::before{color:#aab3b9}

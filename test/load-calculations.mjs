@@ -23,7 +23,7 @@ const HELPERS = {
 };
 
 // A top-level declaration starts at column 0 with const/let/function and runs on over the indented lines below it.
-function pick(src, names, file) {
+export function pick(src, names, file) {
   const lines = src.split('\n'), out = [], found = new Set();
   for (let i = 0; i < lines.length; i++) {
     const m = /^(?:const|let|function)\s+([A-Za-z_$][\w$]*)/.exec(lines[i]);
