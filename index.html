@@ -14,7 +14,7 @@
 <meta name="application-name" content="Tow Rig Planner">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=6fc8444397">
+<link rel="stylesheet" href="css/styles.css?v=ac09cc951f">
 </head>
 <body>
 <div class="boot" id="boot" role="status" aria-live="polite"><div><picture><source media="screen and (prefers-color-scheme: dark)" srcset="img/brand/logo-mark-dark.webp?v=a520d33570" width="480" height="269"><img class="boot-logo" src="img/brand/logo-mark.png?v=9f4a5aec2e" width="480" height="266" alt=""></picture><div class="spin"></div><b id="bootMsg">Loading the vehicle database…</b><p id="bootHelp" class="hint"></p></div></div>
@@ -179,6 +179,7 @@
 <p class="sub">Tick items off at pickup or before you leave. Your ticks are saved on this device and can go into the PDF report with a sign-off line, which helps when you return a rental.</p>
 <div id="clProg"></div>
 <div class="cl" id="clList"></div>
+<form class="cl-add" id="clAdd"><label for="clNew">Add your own check</label><div class="btns"><input id="clNew" maxlength="120" autocomplete="off" placeholder="e.g. Spare bulbs and fuses"><button class="pri" type="submit">Add check</button></div><p class="hint" id="clAddMsg" aria-live="polite"></p></form>
 <div class="btns"><button id="clReset">Clear all ticks</button></div>
 </div></section>
 
@@ -277,6 +278,6 @@
 <script src="js/plan3d.js?v=0dfbaf3008"></script>
 <script src="js/tickets.js?v=aedb737a85"></script>
 <script src="js/tour.js?v=5821cf15f7"></script>
-<script src="js/app.js?v=a99af05979"></script>
+<script src="js/app.js?v=8c6c02f0c1"></script>
 </body>
 </html>
