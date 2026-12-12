@@ -68,13 +68,14 @@ function fillDims(t,id){const L=id&&byId(id),d=DIMDEF[t.cat]||[60,48,78];
  if(t.cabb==null)t.cabb=L?L.cabb:0;if(t.coe==null)t.coe=L?L.coe:false;if(+t.wellw>+t.bedw)t.wellw=t.bedw;return t}
 const sample=()=>({truckP:'ram25bh64',trailerP:'enc',truck:{...byId('ram25bh64')},trailer:{...trById('enc')},cab:{n:3,avg:180,cargo:80},hw:90,wdh:{on:true,f:50},
  items:[{id:uid++,name:'UTV / side-by-side',w:1600,L:10,W:5,zone:'trailer',u:10.2,y:0},{id:uid++,name:'Generator',w:250,L:2.5,W:2,zone:'trailer',u:3,y:-1.9},{id:uid++,name:'Toolbox',w:400,L:5,W:2,zone:'trailer',u:2.5,y:1.6},{id:uid++,name:'Gear tub',w:60,L:2,W:1.5,zone:'bed',u:1.2,y:-1.3},{id:uid++,name:'Cooler (full)',w:90,L:3,W:1.5,zone:'bed',u:1.6,y:1.3},{id:uid++,name:'Pallet 1,000 lb',w:1000,L:4,W:3.5,zone:'stage',u:30,y:10.6}],
- route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,filt:{truck:[],trailer:[]},hitch:{mount:null,head:null},find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
+ route:{from:'Boston, MA',via:'',to:'Orlando, FL',mph:58,mpg:10},rent:{truck:false,trailer:false,days:1,trip:'local',miles:40,prot:false},bulk:{m:0,wet:1,yd:2,depth:1.5},showDims:false,filt:{truck:[],trailer:[]},hitch:{mount:null,head:null},cust:{check:[],rck:[]},find:{truck:false,trailer:false,cat:'personal',same:true,staged:false},check:{},meta:{},pdf:{check:true,laws:true,plan:true,rig:true,tickets:true},rig:{pref:'auto',unm:false,show:true,anc:'',k:{}},rck:{}});
 let S;
 try{S=TowDB.user.loadPlan()}catch(e){console.error(e)}
 const firstRun=!S;// no saved plan yet: a new visitor (offered the tour)
 if(!S||!S.truck||!S.items)S=sample();else uid=Math.max(0,...S.items.map(i=>i.id))+1;
 fillDims(S.truck,S.truckP);if(S.trailerP==='none')S.trailer={...NONE};else fillTr(S.trailer,S.trailerP);MY.forEach(t=>fillTr(t));
 if(S.truck&&S.truck.cat==='suv')S.truck.cat='bof';if(S.find&&S.find.cat==='suv')S.find.cat='suvs';
+if(!S.cust||typeof S.cust!=='object')S.cust={check:[],rck:[]};
 if(!S.hitch||typeof S.hitch!=='object')S.hitch={mount:null,head:null};
 if(!S.filt||!Array.isArray(S.filt.truck)||!Array.isArray(S.filt.trailer))S.filt={truck:[],trailer:[]};
 const D=sample();for(const k of ['find','check','meta','pdf','route','bulk','rent','rig','rck'])S[k]={...D[k],...(S[k]||{})};
@@ -947,9 +948,38 @@ function tarpFor(zone,piles){const t=S.truck,r=S.trailer,g=geo(),env=envOf(zone)
 function rigTotals(R){const m={};for(const r of R)if(r.cls)m[r.cls]=(m[r.cls]||0)+r.n;return m}
 
 const rkKey=(g,i)=>g+'.'+i;
-function renderRigCheck(){let n=0,d=0;
- $('#rcList').innerHTML=RCHECK.map(([h,list],g)=>`<section><h3>${esc(h)}</h3>${list.map((x,i)=>{n++;const on=!!S.rck[rkKey(g,i)];if(on)d++;return`<label><input type="checkbox" data-rk="${rkKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`}).join('')}</section>`).join('');
- $('#rcProg').innerHTML=`<b>${d} of ${n} checked</b><div class="prog"><div style="width:${d/n*100}%"></div></div>`}
+// ---------- custom checks: the user's own items in any section of either checklist, or under "My checks" ----------
+// S.cust.check / S.cust.rck: [{id, g, t}] where g is the section index (the list length = My checks); ticks use key 'c-'+id
+const CL={check:{base:()=>CHECK,ticks:()=>S.check,key:(g,i)=>ckKey(g,i),list:'#clList',prog:'#clProg'},rck:{base:()=>RCHECK,ticks:()=>S.rck,key:(g,i)=>rkKey(g,i),list:'#rcList',prog:'#rcProg'}};
+let clAdd=null;// [kind, g] of the section whose add box is open
+// the sections with custom items merged in: [heading, texts, trailer-only flags, tick keys, custom ids]
+function clMerged(kind){const base=CL[kind].base(),mine=S.cust[kind]||[];
+ return base.concat([['My checks',[],[]]]).map(([h,list,fl],g)=>{const extra=mine.filter(m=>m.g===g||(g===base.length&&!(m.g<base.length)));
+  return[h,list.concat(extra.map(m=>m.t)),fl||[],list.map((_,i)=>CL[kind].key(g,i)).concat(extra.map(m=>'c-'+m.id)),list.map(()=>null).concat(extra.map(m=>m.id))]})}
+function renderCl(kind){const K=CL[kind],ticks=K.ticks(),none=kind==='check'&&noTr(),M=clMerged(kind);let n=0,d=0;
+ const html=M.map(([h,texts,fl,keys,ids],g)=>{const rows=texts.map((x,i)=>{if(none&&fl[i])return'';n++;const on=!!ticks[keys[i]];if(on)d++;
+   const box=`<label><input type="checkbox" data-cl="${kind}" data-k="${esc(keys[i])}" ${on?'checked':''}>${esc(x)}${ids[i]?' <span class="cl-mine">Mine</span>':''}</label>`;
+   return ids[i]?`<div class="cl-row">${box}<button type="button" class="cl-del" data-cl-del="${kind}" data-id="${ids[i]}" aria-label="Remove the check: ${esc(x)}" title="Remove this check">×</button></div>`:box}).join('');
+  const open=clAdd&&clAdd[0]===kind&&clAdd[1]===g,last=g===M.length-1;
+  if(!rows&&!last&&!open&&texts.length)return'';// every item hidden (no trailer)
+  const add=open?`<form class="cl-addf" data-cl-form="${kind}" data-g="${g}"><input maxlength="140" placeholder="${last?'Your own check':'Add a check to '+esc(h)}" aria-label="New check for ${esc(h)}" required><button class="pri" type="submit">Add</button><button type="button" data-cl-cancel>Cancel</button></form>`
+   :`<button type="button" class="cl-add" data-cl-open="${kind}" data-g="${g}">+ Add a check</button>`;
+  if(last&&!rows&&!open)return`<section class="cl-my"><h3>${esc(h)}</h3><p class="hint">Add checks of your own, such as items for your rig, your company's rules or a rental counter's list.</p>${add}</section>`;
+  return`<section${last?' class="cl-my"':''}><h3>${esc(h)}</h3>${rows}${add}</section>`}).join('');
+ $(K.list).innerHTML=html+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
+ $(K.prog).innerHTML=`<b>${d} of ${n} checked</b><div class="prog"><div style="width:${n?d/n*100:0}%"></div></div>`;
+ if(clAdd&&clAdd[0]===kind){const f=$(K.list).querySelector('.cl-addf input');if(f)f.focus()}}
+function renderRigCheck(){renderCl('rck')}
+for(const kind of['check','rck']){const el=$(CL[kind].list);
+ el.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k||e.target.dataset.cl!==kind)return;CL[kind].ticks()[k]=e.target.checked;save();renderCl(kind)});
+ el.addEventListener('click',e=>{const o=e.target.closest('[data-cl-open]'),x=e.target.closest('[data-cl-del]'),c=e.target.closest('[data-cl-cancel]');
+  if(o){clAdd=[kind,+o.dataset.g];renderCl(kind)}
+  else if(c){clAdd=null;renderCl(kind)}
+  else if(x){const id=x.dataset.id;S.cust[kind]=(S.cust[kind]||[]).filter(m=>m.id!==id);delete CL[kind].ticks()['c-'+id];save();renderCl(kind);flash('Check removed')}});
+ el.addEventListener('submit',e=>{e.preventDefault();const f=e.target,t=f.querySelector('input').value.trim();if(!t)return;
+  (S.cust[kind]=S.cust[kind]||[]).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),g:+f.dataset.g,t:t.slice(0,140)});
+  save();renderCl(kind);flash('Check added')});
+ el.addEventListener('keydown',e=>{if(e.key==='Escape'&&clAdd){clAdd=null;renderCl(kind)}})}
 
 function renderRig(){const R=rigAll(),g=geo(),tE=envOf('trailer'),bE=envOf('bed'),t=S.truck,r=S.trailer,hasB=R.some(x=>x.it.zone==='bed');
  const envName=e=>e==='enc'?'enclosed':'open';
@@ -1005,14 +1035,10 @@ $('#gAnc').oninput=e=>{S.rig.anc=e.target.value;save();render()};
 $('#gUnm').onchange=e=>{S.rig.unm=e.target.checked;save();render()};
 $('#gShow').onchange=e=>{S.rig.show=e.target.checked;save();render()};
 $('#gOut').addEventListener('change',e=>{const id=e.target.dataset.rkKind;if(id==null)return;if(e.target.value)S.rig.k[id]=e.target.value;else delete S.rig.k[id];save();render()});
-$('#rcList').addEventListener('change',e=>{const k=e.target.dataset.rk;if(!k)return;S.rck[k]=e.target.checked;save();renderRigCheck()});
 $('#rcReset').onclick=()=>{S.rck={};save();renderRigCheck()};
 // ---------- checklist ----------
 const ckKey=(g,i)=>g+'.'+i;
-function renderChecklist(){let n=0,d=0;const none=noTr();
- $('#clList').innerHTML=CHECK.map(([h,list,fl],g)=>{const rows=list.map((x,i)=>{if(none&&fl&&fl[i])return'';n++;const on=!!S.check[ckKey(g,i)];if(on)d++;return`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`}).join('');return rows?`<section><h3>${esc(h)}</h3>${rows}</section>`:''}).join('')+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
- $('#clProg').innerHTML=`<b>${d} of ${n} checked</b><div class="prog"><div style="width:${d/n*100}%"></div></div>`}
-$('#clList').addEventListener('change',e=>{const k=e.target.dataset.ck;if(!k)return;S.check[k]=e.target.checked;save();renderChecklist()});
+function renderChecklist(){renderCl('check')}
 $('#clReset').onclick=()=>{S.check={};save();renderChecklist()};
 
 // js/app/10-report-pdf.js — report details, the PDF report, copy-as-text report and the load sheet.
@@ -1104,7 +1130,10 @@ async function buildPdf(){
  // checklist sheet: each checklist gets a full page; the sheet always starts on an odd page so in
  // two-sided printing the pre-trip checklist is the front and the rigging checklist the back of one
  // loose sheet, no matter how long the pages before it run.
- const lists=[];if(S.pdf.check)lists.push(['Pre-trip gear checklist',CHECK,S.check,ckKey,'items checked']);if(S.pdf.rig)lists.push(['Rigging checklist',RCHECK,S.rck,rkKey,'rigging checks ticked']);
+ // custom checks are merged into their sections; an empty My checks section is left out
+ const merged=k=>clMerged(k).filter(([, texts])=>texts.length),lists=[];
+ if(S.pdf.check){const m=merged('check');lists.push(['Pre-trip gear checklist',m,S.check,(g,i)=>m[g][3][i],'items checked'])}
+ if(S.pdf.rig){const m=merged('rck');lists.push(['Rigging checklist',m,S.rck,(g,i)=>m[g][3][i],'rigging checks ticked'])}
  if(lists.length){
   doc.addPage();if(doc.getNumberOfPages()%2===0){font(10,false,[150,156,161]);doc.text('This page intentionally left blank so the checklists print on their own sheet.',PW/2,PH/2,{align:'center'});doc.addPage()}
   const TOP=M+40,BOT=PH-118;// room under the list for the tally and signature lines
@@ -1131,7 +1160,7 @@ $('#pdfGo').onclick=async()=>{const m=$('#pdfMsg'),b=$('#pdfGo');b.disabled=true
  try{const{blob,name}=await buildPdf();const res=await DL.save({filename:name,data:blob});m.textContent=res.status==='delivered'?'PDF sent.':'PDF saved: '+name}
  catch(e){const code=e&&e.code;m.textContent=code==='declined'?'Save cancelled.':code==='rate_limited'?'A save prompt is already open. Try again in a moment.':code==='host_unavailable'?'This app can\'t save files. Open the planner in a browser or on a computer to save the PDF.':'The PDF couldn\'t be saved'+(code?' ('+code+')':'')+'. You can copy the report as text instead.'}
  finally{b.disabled=false}};
-$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;CHECK.forEach(([h,l,fl],g)=>l.forEach((x,i)=>{if(c.none&&fl&&fl[i])return;n++;if(S.check[ckKey(g,i)])d++}));
+$('#copyRep').onclick=e=>{const c=compute(),st=stamp(),mt=S.meta;let n=0,d=0;clMerged('check').forEach(([h,l,fl,keys])=>l.forEach((x,i)=>{if(c.none&&fl[i])return;n++;if(S.check[keys[i]])d++}));
  const txt=`TOW RIG REPORT ${st.id}\nCreated ${st.txt} (${st.tz})\n${verdict(checks(c))[0]}\n`+[['Prepared for',mt.name],['Rental',mt.rent],['Reservation',mt.res],['Truck unit',mt.truck],['Trailer unit',mt.trailer],['Pickup',mt.pick],['Return',mt.ret],['Notes',mt.notes]].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')+'\n\n'+summaryText(c)+(lastStates?`\n\nRoute: ${lastStates.states.join(' > ')} (~${fmt(lastStates.mi)} mi)`:'')+`\nChecklist: ${d} of ${n} checked`;
  copyText(txt,e.target,'Copy report as text')};
 

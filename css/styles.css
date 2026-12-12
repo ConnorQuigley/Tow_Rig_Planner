@@ -325,3 +325,12 @@ body.acct-open{overflow:hidden}body.acct-open .fab{display:none}
 .hmode button[aria-pressed="true"]{background:var(--yel);color:#1a1a1a}
 .hitch-mode{grid-column:1/-1}.hitch-mode .lbl{display:block;font-size:14px;font-weight:600;color:var(--mute)}
 .ticket .hmode{border-color:#c9d0d5;margin:8px auto 2px}.ticket .hmode button{background:#f1f3f4;color:#16191b;font-size:13px;min-height:36px}.ticket .hmode button+button{border-left-color:#c9d0d5}.ticket .hmode button[aria-pressed="true"]{background:var(--yel)}
+/* custom checks: the user's own items in a checklist section */
+.cl-row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}.cl-row label{flex:1;border-bottom:0}
+.cl-del{flex:none;min-height:36px;min-width:40px;padding:0 10px;margin:2px 0;border:0;background:transparent;color:var(--mute);font-size:20px;line-height:1}.cl-del:hover{color:var(--red)}
+.cl-mine{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:var(--yel);color:#1a1a1a;text-decoration:none;vertical-align:1px}
+.cl label:has(input:checked) .cl-mine{opacity:.6}
+button.cl-add{min-height:36px;margin-top:8px;padding:4px 12px;font-size:14px;background:transparent;border-style:dashed;color:var(--mute)}button.cl-add:hover{color:var(--ink);border-color:var(--mute)}
+.cl-addf{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}.cl-addf input{flex:1 1 200px;margin:0}.cl-addf button{min-height:44px}
+.cl-my h3::after{content:"";display:block;height:3px;width:42px;background:var(--yel);border-radius:2px;margin-top:6px}
+@media print{.cl-add,.cl-addf,.cl-del{display:none}}
