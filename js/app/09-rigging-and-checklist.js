@@ -120,10 +120,26 @@ $('#gOut').addEventListener('change',e=>{const id=e.target.dataset.rkKind;if(id=
 $('#rcList').addEventListener('change',e=>{const k=e.target.dataset.rk;if(!k)return;S.rck[k]=e.target.checked;save();renderRigCheck()});
 $('#rcReset').onclick=()=>{S.rck={};save();renderRigCheck()};
 // ---------- checklist ----------
-const ckKey=(g,i)=>g+'.'+i;
+// Your own checks: S.myck is a list of {id, t} shown as the last group of the gear checklist. Their ticks live in
+// S.check under 'my.<id>', so "Clear all ticks" clears them and they print and tally with the rest.
+function myCkText(v){return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,120)}
+function myCkClean(list){const out=[],seen=new Set();
+ for(const x of Array.isArray(list)?list:[]){const t=myCkText(x&&x.t),id=x?Math.floor(+x.id):0;if(!t||!(id>0)||seen.has(id))continue;seen.add(id);out.push({id,t})}
+ return out}
+// adds a check to the list and returns it, or null when the text is blank or already on the list
+function myCkAdd(list,text){const t=myCkText(text);if(!t||list.some(x=>x.t.toLowerCase()===t.toLowerCase()))return null;
+ const it={id:Math.max(0,...list.map(x=>x.id))+1,t};list.push(it);return it}
+const ckGroups=()=>S.myck.length?[...CHECK,['Your own checks',S.myck.map(x=>x.t)]]:CHECK;
+const ckKey=(g,i)=>g<CHECK.length?g+'.'+i:'my.'+S.myck[i].id;
 function renderChecklist(){let n=0,d=0;const none=noTr();
- $('#clList').innerHTML=CHECK.map(([h,list,fl],g)=>{const rows=list.map((x,i)=>{if(none&&fl&&fl[i])return'';n++;const on=!!S.check[ckKey(g,i)];if(on)d++;return`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`}).join('');return rows?`<section><h3>${esc(h)}</h3>${rows}</section>`:''}).join('')+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
+ $('#clList').innerHTML=ckGroups().map(([h,list,fl],g)=>{const mine=g>=CHECK.length,rows=list.map((x,i)=>{if(none&&fl&&fl[i])return'';n++;const on=!!S.check[ckKey(g,i)];if(on)d++;const row=`<label><input type="checkbox" data-ck="${ckKey(g,i)}" ${on?'checked':''}>${esc(x)}</label>`;
+  return mine?`<div class="my">${row}<button type="button" class="my-del" data-myck-del="${S.myck[i].id}" aria-label="Remove ${esc(x)}" title="Remove this check">×</button></div>`:row}).join('');return rows?`<section><h3>${esc(h)}</h3>${rows}</section>`:''}).join('')+(none?'<p class="hint">Hitch, safety chain, trailer light, trailer brake and trailer tire checks are hidden while no trailer is selected.</p>':'');
  $('#clProg').innerHTML=`<b>${d} of ${n} checked</b><div class="prog"><div style="width:${d/n*100}%"></div></div>`}
 $('#clList').addEventListener('change',e=>{const k=e.target.dataset.ck;if(!k)return;S.check[k]=e.target.checked;save();renderChecklist()});
+$('#clList').addEventListener('click',e=>{const b=e.target.closest('[data-myck-del]');if(!b)return;const id=+b.dataset.myckDel;
+ S.myck=S.myck.filter(x=>x.id!==id);delete S.check['my.'+id];save();renderChecklist();$('#clAddMsg').textContent='Check removed.'});
+$('#clAdd').addEventListener('submit',e=>{e.preventDefault();const f=$('#clNew'),m=$('#clAddMsg'),t=myCkText(f.value);
+ if(!t){m.textContent='Type a check to add.';return}
+ if(!myCkAdd(S.myck,t)){m.textContent='That check is already on the list.';return}
+ f.value='';m.textContent='Added to "Your own checks".';save();renderChecklist()});
 $('#clReset').onclick=()=>{S.check={};save();renderChecklist()};
-
